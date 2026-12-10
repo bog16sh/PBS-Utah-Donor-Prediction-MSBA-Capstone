@@ -1,0 +1,91 @@
+{
+  "analysis_name": "Household donation value comparison",
+  "analyst": "Capstone reproducible analysis",
+  "created": "2026-11-15",
+  "assumptions": [
+    {
+      "id": 1,
+      "category": "business_logic",
+      "assumption": "Primary comparison is mean observed net hard-credit growth at 1000 households.",
+      "rationale": "User prioritizes overall donation dollars; hard credit avoids treating soft credits as cash.",
+      "confidence": "medium",
+      "impact_if_wrong": "high",
+      "validation_plan": "Show next-year gift totals, credit mix and larger-gift outcomes at the chosen capacity.",
+      "validated": false,
+      "validation_result": null,
+      "validation_notes": null
+    },
+    {
+      "id": 2,
+      "category": "business_logic",
+      "assumption": "Larger gifts and faster growth can favor different households.",
+      "rationale": "A retained $600 gift can exceed a growing $5 gift but have zero growth.",
+      "confidence": "high",
+      "impact_if_wrong": "high",
+      "validation_plan": "Compare expected next-year dollars and signed net growth as separate fixed candidates.",
+      "validated": false,
+      "validation_result": null,
+      "validation_notes": null
+    },
+    {
+      "id": 3,
+      "category": "data",
+      "assumption": "Analysis is limited to the existing active-person synthetic cohort and available spouse links.",
+      "rationale": "No new data are available. Household sums include linked members outside the person cap.",
+      "confidence": "high",
+      "impact_if_wrong": "high",
+      "validation_plan": "Report scope; do not generalize to the complete PBS donor population.",
+      "validated": false,
+      "validation_result": null,
+      "validation_notes": null
+    },
+    {
+      "id": 4,
+      "category": "data",
+      "assumption": "Absent positive giving in a fully observed outcome year is treated as zero.",
+      "rationale": "Reuse the existing audited annual ledger and observed-year boundary.",
+      "confidence": "medium",
+      "impact_if_wrong": "high",
+      "validation_plan": "Check available outcome years; never label a missing future year as zero.",
+      "validated": false,
+      "validation_result": null,
+      "validation_notes": null
+    },
+    {
+      "id": 5,
+      "category": "statistical",
+      "assumption": "Three historical temporal folds support an exploratory comparison.",
+      "rationale": "All years have been observed previously; there is no untouched new test set.",
+      "confidence": "medium",
+      "impact_if_wrong": "high",
+      "validation_plan": "Report each fold, the known shock stress period, and fixed-fit paired household intervals.",
+      "validated": false,
+      "validation_result": null,
+      "validation_notes": null
+    },
+    {
+      "id": 6,
+      "category": "statistical",
+      "assumption": "Fixed-fit resampling measures conditional evaluation uncertainty.",
+      "rationale": "Repeated households are resampled jointly across folds; models are not refitted in bootstrap.",
+      "confidence": "high",
+      "impact_if_wrong": "high",
+      "validation_plan": "Disclose excluded training and model-selection uncertainty; check single-household sensitivity.",
+      "validated": false,
+      "validation_result": null,
+      "validation_notes": null
+    },
+    {
+      "id": 7,
+      "category": "technical",
+      "assumption": "The value comparison has no operational enrollment or scoring side effects.",
+      "rationale": "Outputs use a separate directory and do not replace original notebooks, rankings or app membership.",
+      "confidence": "high",
+      "impact_if_wrong": "high",
+      "validation_plan": "Verify output paths and ranking export has no future outcome columns.",
+      "validated": false,
+      "validation_result": null,
+      "validation_notes": null
+    }
+  ]
+}

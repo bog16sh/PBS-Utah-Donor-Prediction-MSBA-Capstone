@@ -1,0 +1,522 @@
+---
+title: "PBS Utah Donor Prospect Analytics: Individual Modeling Report"
+subtitle: "A time-validated, capacity-aware ranking of mid-tier ($2K) prospects"
+author: "Matthew Lebrecht"
+date: last-modified
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    embed-resources: true
+    theme: cosmo
+    fig-width: 9
+    fig-height: 4.8
+execute:
+  echo: true
+  warning: false
+  message: false
+  error: false
+jupyter: python3
+---
+
+> **Synthetic-data notice.** All records are synthetic. This report demonstrates a reproducible modeling workflow; it does not estimate real PBS Utah fundraising lift.
+
+# Executive Summary
+
+This report continues the group EDA. It keeps the group's framing (person-level scoring, recognized giving, a $2,000 one-year target, a roughly 1,000-name list) and compares a simple operational rule with regularized logistic regression, a random forest and a shallow gradient-boosting model, using forward-in-time validation.
+
+## Final recommendation
+
+Use **restricted gradient boosting on donor-history features** to order the review list, and treat it as a decision aid layered on top of the simple giving rule, not a replacement for it. The model's clear advantage is at the top of the list: in the FY2024 → FY2025 validation it places about 12 of 17 events in its first 125 names versus about 7 for ranking by current giving, and in the FY2025 → FY2026 stress test about 24 versus 14 of 42. At a 1,000-name list the advantage is small, because the giving rule alone already captures most events there. The strongest single signal is prior major-donor history: roughly 13% of former major donors upgrade, versus 0.04% of everyone else, and this small group produces 47 of the 97 events in FY2022 and later score years.
+
+These results are historical demonstrations on synthetic data. The target is rare (112 events in 160,919 donor-years), several folds contain fewer than 20 events, and the cultivation program influenced who upgraded, so every figure carries wide uncertainty and the model has not been shown to cause additional gifts.
+
+# Business Decision and Modeling Contract
+
+| Item | Definition |
+|---|---|
+| Business problem | Find mid-tier prospects ($2,000–$15,000) for a Major Gifts team that can review about 1,000 names a year (8 officers × 125) |
+| Analytic problem | Rank current non-major donors by the likelihood of reaching $2,000 of recognized giving next year |
+| Unit and score date | One person-year, scored on June 30 of fiscal year *t* |
+| Eligible population | Recognized giving from $1 to $1,199 in year *t* |
+| Target | Recognized giving of at least $2,000 in year *t* + 1 (the group's primary target) |
+| Recognized giving | Positive person-linked payments plus deduplicated positive soft credits |
+| Review capacities | 125 (one officer), 500, 1,000 (full team) |
+| Secondary target | At least $1,200 next year (used as a robustness check) |
+
+# Reproducible Pipeline
+
+The data loading follows the group EDA exactly (same cleaning rules, same nine sources) so the counts reproduce: 160,919 eligible donor-years and 112 events. Large files live in Git LFS and are downloaded from GitHub on first run.
+
+```{python}
+#| label: setup
+#| code-summary: "Load the nine sources and build recognized giving (same pipeline as the group EDA)"
+import os, urllib.request, warnings
+from pathlib import Path
+warnings.filterwarnings("ignore")
+import numpy as np, pandas as pd, duckdb
+import matplotlib.pyplot as plt
+from IPython.display import display
+
+TABLE_DIR = Path(os.environ.get("PBS_TABLES", "donor_prediction_capstone_project/tables"))
+REPO = "jefftwebb/donor_prediction_capstone_project/main/tables/"
+LFS_FILES = {"unite_payments.csv", "team_approach_legacy_payments.csv", "campaign_members.csv", "passport_viewing.csv"}
+ALL_FILES = sorted(LFS_FILES | {"constituents_w_memberships.csv", "soft_credits.csv", "campaign_codes.csv",
+                                "cultivation.csv", "officer_portfolios.csv"})
+TABLE_DIR.mkdir(parents=True, exist_ok=True)
+for f in ALL_FILES:                       # download any missing file or Git LFS pointer stub
+    path = TABLE_DIR / f
+    is_stub = path.exists() and open(path, "rb").read(40).startswith(b"version https://git-lfs")
+    if not path.exists() or is_stub:
+        host = "https://media.githubusercontent.com/media/" if f in LFS_FILES else "https://raw.githubusercontent.com/"
+        urllib.request.urlretrieve(host + REPO + f, path)
+
+def src(name): return str(TABLE_DIR / name)
+con = duckdb.connect(); con.execute("SET threads=4")
+q = lambda sql: con.execute(sql).df()
+con.execute(f"""
+CREATE TABLE cons AS SELECT * FROM read_csv('{src("constituents_w_memberships.csv")}', all_varchar=true);
+CREATE TABLE persons AS SELECT "Constituent ID" AS cid, "Spouse Constituent ID" AS spouse_id
+  FROM cons WHERE "Primary Constituent Type" <> 'Organization';
+CREATE TABLE pay_raw AS SELECT * FROM read_csv('{src("unite_payments.csv")}',
+  types={{'donor_id':'VARCHAR','payment_amount':'DOUBLE','credit_date':'DATE'}});
+CREATE TABLE pay AS SELECT donor_id AS cid, credit_date AS d, payment_amount AS amt,
+  pledge_gift_type, gift_type, tender_type, marketing_code,
+  year(credit_date) + (month(credit_date) >= 7)::INT AS fy
+  FROM pay_raw WHERE payment_amount > 0 AND donor_id IN (SELECT cid FROM persons);
+CREATE TABLE soft_raw AS SELECT * FROM read_csv('{src("soft_credits.csv")}', types={{'Credit Amount':'DOUBLE','Credit Date':'DATE'}});
+CREATE TABLE soft AS SELECT DISTINCT * FROM soft_raw;
+CREATE TABLE softp AS SELECT "Soft Credit Constituent ID" AS cid, "Credit Date" AS d, "Credit Amount" AS amt,
+  "Hard Credit Org Type" AS org_type, year("Credit Date") + (month("Credit Date") >= 7)::INT AS fy
+  FROM soft WHERE "Credit Amount" > 0 AND "Soft Credit Constituent ID" IN (SELECT cid FROM persons);
+CREATE TABLE legacy AS SELECT ta_account_id, gift_kind, gift_type, CAST(gift_date AS DATE) AS d,
+  CAST(payment_amount AS DOUBLE) AS amt, CAST(constituent_id_1 AS VARCHAR) AS c1, CAST(constituent_id_2 AS VARCHAR) AS c2,
+  year(CAST(gift_date AS DATE)) + (month(CAST(gift_date AS DATE)) >= 7)::INT AS fy
+  FROM read_csv('{src("team_approach_legacy_payments.csv")}', all_varchar=true);
+CREATE TABLE codes AS SELECT * FROM read_csv('{src("campaign_codes.csv")}', all_varchar=true);
+CREATE TABLE members AS SELECT constituent_id AS cid, marketing_code,
+  year(CAST(campaign_start_date AS DATE)) + 1 AS fy
+  FROM read_csv('{src("campaign_members.csv")}', all_varchar=true);
+CREATE TABLE passport AS SELECT * FROM read_csv('{src("passport_viewing.csv")}', types={{'constituent_id':'VARCHAR'}});
+CREATE TABLE cult AS SELECT * FROM read_csv('{src("cultivation.csv")}', types={{'synthetic_id':'VARCHAR'}});
+CREATE TABLE rg AS
+SELECT cid, fy, sum(amt) AS giving, sum(hard) AS hard, sum(soft) AS soft FROM (
+  SELECT cid, fy, amt, amt AS hard, 0 AS soft FROM pay
+  UNION ALL SELECT cid, fy, amt, 0, amt FROM softp) GROUP BY 1, 2;
+CREATE TABLE elig AS
+SELECT a.cid AS cid, a.fy AS t, a.giving AS g_t, coalesce(n1.giving, 0) AS g_next
+FROM rg a LEFT JOIN rg n1 ON n1.cid = a.cid AND n1.fy = a.fy + 1
+WHERE a.fy BETWEEN 2021 AND 2025 AND a.giving < 1200;
+""")
+
+```
+
+```{python}
+#| label: tbl-cohorts
+#| tbl-cap: "Eligible donor-years and next-year events by score year"
+coh = q("""SELECT t AS score_year, count(*) AS eligible, sum((g_next >= 2000)::INT) AS events_2000,
+           sum((g_next >= 1200)::INT) AS events_1200 FROM elig GROUP BY 1 ORDER BY 1""")
+coh["rate_2000_%"] = 100 * coh.events_2000 / coh.eligible
+print(f"Total: {coh.eligible.sum():,} donor-years, {int(coh.events_2000.sum())} events at $2K ({coh.events_2000.sum()/coh.eligible.sum():.3%})")
+coh
+```
+
+## Data-quality rules
+
+| Source | Treatment (inherited from the group EDA) |
+|---|---|
+| Payments | Positive amount and a donor that links to a person (organization and unmatched donors excluded); 1,086 zero-dollar rows and about 37,700 organization or orphan rows drop out |
+| Soft credits | Exact duplicates removed; positive amount and a linked person required; counted once as the person's recognized giving |
+| Legacy payments | Counts, recency and tenure only; never summed dollars, because couples share a row |
+| Passport | Absence is ambiguous (no account, no consent or no viewing), so only an observed flag and title counts are used |
+| Campaign members | Solicitation assignment only; the `responded` fields are never read because they restate payments |
+
+Cleaning relies on links, amounts and duplicates, not on synthetic ID text.
+
+# Features and Leakage Controls
+
+Every feature uses records dated on or before June 30 of the score year. Excluded fields: sustainer flag, giving group, major-donor class and age (extract-date snapshots), campaign response fields, and cultivation selection and contact fields (these are the intervention, not donor traits). The cultivation flags are used only to evaluate results on untreated donors.
+
+```{python}
+#| label: features
+#| code-summary: "Score-date feature table, including prior major-donor history"
+con.execute("""
+CREATE TABLE f_pay AS
+SELECT e.cid, e.t,
+  sum(p.amt) FILTER (WHERE p.fy = e.t) AS hard_t,
+  count(*) FILTER (WHERE p.fy = e.t) AS n_pay_t,
+  count(DISTINCT month(p.d)) FILTER (WHERE p.fy = e.t) AS months_paid_t,
+  count(*) FILTER (WHERE p.fy = e.t AND p.pledge_gift_type='Recurring') AS n_rec_t,
+  sum(p.amt) FILTER (WHERE p.fy = e.t AND p.pledge_gift_type='Outright') AS outright_t,
+  arg_max(p.amt, p.d) FILTER (WHERE p.fy = e.t AND p.pledge_gift_type='Recurring') * 12 AS annualized_recurring_t,
+  max(p.amt) FILTER (WHERE p.fy = e.t) AS max_gift_t,
+  max(p.amt) AS max_gift_modern,
+  count(DISTINCT p.fy) AS modern_years_active,
+  min(p.fy) AS first_modern_fy,
+  count(*) FILTER (WHERE p.gift_type = 'Upgrade') AS n_upgrade_gifts
+FROM elig e JOIN pay p ON p.cid = e.cid AND p.fy <= e.t GROUP BY 1, 2;
+CREATE TABLE f_soft AS
+SELECT e.cid, e.t, count(*) AS n_soft, sum(s.amt) AS soft_amt_to_t, bool_or(s.org_type = 'DAF Sponsor') AS has_daf
+FROM elig e JOIN softp s ON s.cid = e.cid AND s.fy <= e.t GROUP BY 1, 2;
+CREATE TABLE leg_person AS
+SELECT cid, count(*) AS legacy_gifts, count(DISTINCT fy) AS legacy_years, min(fy) AS legacy_first_fy, max(fy) AS legacy_last_fy
+FROM (SELECT c1 AS cid, fy FROM legacy WHERE c1 IS NOT NULL UNION ALL SELECT c2, fy FROM legacy WHERE c2 IS NOT NULL) GROUP BY 1;
+CREATE TABLE f_sol AS
+SELECT e.cid, e.t, count(*) FILTER (WHERE m.fy = e.t) AS solicit_t,
+  count(*) FILTER (WHERE m.fy = e.t AND c."Communication Method" IN ('Phone','In-Person')) AS solicit_personal_t
+FROM elig e JOIN members m ON m.cid = e.cid AND m.fy <= e.t
+LEFT JOIN codes c ON c."Marketing Code" = m.marketing_code GROUP BY 1, 2;
+CREATE TABLE f_pp AS
+SELECT e.cid, e.t, bool_or(p.fiscal_year = e.t) AS pp_observed_t, sum(p.titles_viewed) FILTER (WHERE p.fiscal_year = e.t) AS pp_titles_t
+FROM elig e JOIN passport p ON p.constituent_id = e.cid AND p.fiscal_year <= e.t GROUP BY 1, 2;
+CREATE TABLE f_prior AS
+SELECT e.cid, e.t, max(r.giving) AS prior_max, count(*) FILTER (WHERE r.giving >= 1200) AS prior_major_years
+FROM elig e JOIN rg r ON r.cid = e.cid AND r.fy < e.t GROUP BY 1, 2;
+""")
+p = q("""
+SELECT e.*, (e.g_next >= 2000)::INT AS y2k, (e.g_next >= 1200)::INT AS y1200, prev.giving AS g_prev,
+  fp.* EXCLUDE (cid, t), fs.* EXCLUDE (cid, t), lp.* EXCLUDE (cid), so.* EXCLUDE (cid, t), pp.* EXCLUDE (cid, t),
+  pm.* EXCLUDE (cid, t), pr.spouse_id, c.contacted, c.holdout, (c.cid IS NOT NULL) AS selected
+FROM elig e
+LEFT JOIN rg prev ON prev.cid = e.cid AND prev.fy = e.t - 1
+LEFT JOIN f_pay fp ON fp.cid = e.cid AND fp.t = e.t
+LEFT JOIN f_soft fs ON fs.cid = e.cid AND fs.t = e.t
+LEFT JOIN leg_person lp ON lp.cid = e.cid
+LEFT JOIN f_sol so ON so.cid = e.cid AND so.t = e.t
+LEFT JOIN f_pp pp ON pp.cid = e.cid AND pp.t = e.t
+LEFT JOIN f_prior pm ON pm.cid = e.cid AND pm.t = e.t
+LEFT JOIN persons pr ON pr.cid = e.cid
+LEFT JOIN (SELECT synthetic_id AS cid, fiscal_year AS t, contacted, holdout FROM cult) c ON c.cid = e.cid AND c.t = e.t
+""")
+p = p.sort_values(["t", "cid"]).reset_index(drop=True)   # DuckDB returns rows in arbitrary order; fix it for reproducible models
+for c_ in ["hard_t","n_pay_t","months_paid_t","n_rec_t","outright_t","annualized_recurring_t","n_soft","soft_amt_to_t",
+           "solicit_t","solicit_personal_t","n_upgrade_gifts","modern_years_active","pp_titles_t","prior_major_years","legacy_gifts","legacy_years"]:
+    p[c_] = p[c_].fillna(0)
+p["contacted"] = p.contacted.fillna(False).astype(bool); p["holdout"] = p.holdout.fillna(False).astype(bool)
+p["is_recurring_t"] = (p.n_rec_t > 0).astype(int)
+p["has_outright_t"] = (p.outright_t > 0).astype(int)
+p["has_soft"] = (p.n_soft > 0).astype(int)
+p["has_daf"] = p.has_daf.fillna(False).astype(int)
+p["has_legacy"] = (p.legacy_gifts > 0).astype(int)
+p["pp_observed_t"] = p.pp_observed_t.fillna(False).astype(int)
+p["first_fy"] = p[["legacy_first_fy", "first_modern_fy"]].min(axis=1)
+p["tenure_years"] = (p.t - p.first_fy + 1).fillna(1).clip(0, 40)
+p["prev_known"] = (p.t > 2021).astype(int)
+p["former_major"] = (p.prior_max.fillna(0) >= 1200).astype(int)
+p["log_prior_max"] = np.log1p(p.prior_max.fillna(0))
+ratio = np.where(p.prev_known == 1, p.g_t / p.g_prev.fillna(0).replace(0, np.nan), np.nan)
+p["down10"] = ((ratio < 0.9) & (p.prev_known == 1)).astype(int)
+p["up50"] = (ratio > 1.5).astype(int)
+p["new_or_returned"] = ((p.prev_known == 1) & p.g_prev.isna()).astype(int)
+p["log_g_prev"] = np.log1p(p.g_prev.fillna(0))
+
+print(f"Panel: {len(p):,} donor-years, {p.cid.nunique():,} people, {int(p.y2k.sum())} events, base rate {p.y2k.mean():.4%}")
+
+MONEY = ["g_t","max_gift_t","max_gift_modern","hard_t","outright_t","annualized_recurring_t","soft_amt_to_t",
+         "pp_titles_t","solicit_t","solicit_personal_t","n_pay_t","g_prev"]
+BASE = ["g_t","max_gift_t","max_gift_modern","hard_t","outright_t","annualized_recurring_t","n_pay_t","soft_amt_to_t",
+        "has_daf","has_soft","modern_years_active","tenure_years","has_legacy","legacy_years","n_upgrade_gifts",
+        "is_recurring_t","months_paid_t"]
+HIST = ["former_major","log_prior_max","prior_major_years","log_g_prev","down10","up50","new_or_returned","prev_known"]
+ENG  = ["solicit_t","solicit_personal_t","pp_observed_t","pp_titles_t"]
+X = p.copy()
+for c in MONEY: X[c] = np.log1p(X[c].fillna(0))      # dollar-like fields enter on a log scale
+```
+
+Feature families: score-year giving level and largest gift; recurring versus outright giving; soft-credit and donor-advised-fund (DAF) history; tenure from legacy plus modern records; **prior major-donor history** (largest earlier modern-year giving, number of earlier years at $1,200 or more); year-over-year momentum flags (down more than 10%, up more than 50%, new or returned); and, as a separate block, same-year solicitation and Passport viewing. The EDA found no positive signal for the engagement block and flagged its timing as ambiguous, so the primary model excludes it and we report it as a sensitivity.
+
+```{python}
+#| label: fig-former
+#| fig-cap: "Next-year ≥$2K rate by prior major-donor history (FY2022–FY2025 scores)"
+fm = p[p.t >= 2022].groupby("former_major").y2k.agg(donor_years="size", events="sum")
+fm["rate_%"] = 100 * fm.events / fm.donor_years
+fm.index = ["No earlier major year", "Former major donor"]
+fig, ax = plt.subplots(figsize=(7, 3.6))
+ax.bar(range(2), fm["rate_%"], color=["#b9b8b2", "#2a78d6"], width=0.55)
+for i, (r, e, n) in enumerate(zip(fm["rate_%"], fm.events, fm.donor_years)):
+    ax.text(i, r, f"{r:.2f}%\n{int(e)} of {int(n):,}", ha="center", va="bottom", fontsize=9)
+ax.set_xticks(range(2), fm.index); ax.set_ylabel("Next-year ≥$2K rate (%)"); ax.set_ylim(0, fm["rate_%"].max() * 1.3)
+plt.tight_layout(); plt.show()
+fm.round(3)
+```
+
+Former major donors are a small group with a very high rate, which is why a model can beat a pure giving rule at the top of the list. The group still needs the sponsor to say whether reactivating former majors belongs in this list.
+
+# Benchmark Rule and Time-Based Cross-Validation
+
+The business problem is how to use limited officer attention. The analytic problem is to order eligible donors so that next-year $2K events appear as high as possible. The benchmark is the simple operational rule: **rank by score-year recognized giving**. A random list (base rate 0.07%) is only a floor. Because about 1,300 donors tie at exactly $600, ties are split proportionally in every metric, so no ranking is helped by an arbitrary tie-break.
+
+**Metrics.** Expected hits at list sizes 125, 500 and 1,000 (precision is hits ÷ list size), PR-AUC, and lift against the 0.07% base rate. Accuracy and ROC-AUC are not informative at this event rate.
+
+**Validation.** Expanding-window folds: train FY2021 and score FY2022; train FY2021–22 and score FY2023; train FY2021–23 and score FY2024. FY2025 → FY2026 is a stress test (the closure-response year, with roughly double the event rate), and FY2025 scores are never used to choose settings. All preprocessing occurs inside each training window. The same person appears in many years, which is how the model would be used in deployment; IDs never enter the features.
+
+```{python}
+#| label: metrics
+#| code-summary: "Expected-hits and PR-AUC helpers with proportional tie handling"
+from sklearn.metrics import average_precision_score
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+import lightgbm as lgb
+
+def hits_at(y, s, k):
+    """Expected events in the top k; tied scores share the remaining slots proportionally."""
+    g = pd.DataFrame({"y": np.asarray(y), "s": np.asarray(s)}).groupby("s").y.agg(["size", "sum"]).sort_index(ascending=False)
+    before = g["size"].cumsum() - g["size"]
+    take = (k - before).clip(lower=0).clip(upper=g["size"])
+    return float((take / g["size"] * g["sum"]).sum())
+
+def evaluate(y, s, ks=(125, 500, 1000)):
+    out = {"PR-AUC": average_precision_score(y, s)}
+    for k in ks: out[f"hits@{k}"] = hits_at(y, s, k)
+    return out
+
+CV_YEARS, STRESS = [2022, 2023, 2024], 2025
+def folds(t): return X[X.t < t], X[X.t == t]
+
+rule = {"Giving rule (benchmark)": "g_t", "Largest-gift rule": "max_gift_t"}
+bench = pd.DataFrame({(n, t): {"events": folds(t)[1].y2k.sum(), **evaluate(folds(t)[1].y2k, folds(t)[1][c])}
+                      for n, c in rule.items() for t in CV_YEARS + [STRESS]}).T
+bench.index.names = ["ranking", "score year"]
+bench.round(3)
+```
+
+# Candidate Models
+
+| Candidate | Design |
+|---|---|
+| Giving rule | Rank by score-year recognized giving (benchmark) |
+| Amount-only logistic | One-feature logistic model; ablation for the engineered features |
+| Behavior logistic | L2-regularized, class-weighted logistic regression on giving, gift-mode, tenure and history features |
+| Random forest | 500 trees, large leaves (20), class-balanced |
+| Restricted boosting | Shallow LightGBM (few leaves, large minimum leaf size, strong regularization) |
+
+Strong regularization is deliberate: there are only 10 to 28 events per validation year.
+
+```{python}
+#| label: models
+#| code-summary: "Candidate pipelines, forward-in-time evaluation and an engagement-feature sensitivity"
+def logit(C=0.3):
+    return make_pipeline(StandardScaler(), LogisticRegression(C=C, class_weight="balanced", max_iter=3000))
+def rf():
+    return RandomForestClassifier(500, min_samples_leaf=20, max_features=0.3, class_weight="balanced_subsample",
+                                  n_jobs=-1, random_state=0)
+def gbm(nl=31, mc=20, ne=100, spw=1):   # defaults are LightGBM's untuned settings; tuned below
+    return lgb.LGBMClassifier(n_estimators=ne, learning_rate=0.03, num_leaves=nl, min_child_samples=mc,
+        subsample=0.8, subsample_freq=1, colsample_bytree=0.7, scale_pos_weight=spw, reg_lambda=5,
+        verbose=-1, random_state=0, n_jobs=1, deterministic=True, force_row_wise=True)
+
+F_AMT, F_MAIN, F_ENG = ["g_t"], BASE + HIST, BASE + HIST + ENG
+
+def run(make, feats, years, mask=None):
+    """Fit on all earlier score years; evaluate in the score year (optionally on a subset)."""
+    rows = {}
+    for t in years:
+        tr, te = folds(t)
+        if mask is not None: te = te[mask(te)]
+        m = make().fit(tr[feats], tr.y2k)
+        rows[t] = {"events": te.y2k.sum(), **evaluate(te.y2k, m.predict_proba(te[feats])[:, 1])}
+    return pd.DataFrame(rows).T
+
+def summarize(res):
+    """Mean over folds plus pooled hits (sum of fold hits / sum of events)."""
+    return pd.DataFrame({k: {"mean PR-AUC": v["PR-AUC"].mean(), "hits@125": v["hits@125"].sum(),
+                             "hits@1000": v["hits@1000"].sum(), "events": v["events"].sum(),
+                             "folds beating benchmark (PR-AUC)": int((v["PR-AUC"].values > bench.loc["Giving rule (benchmark)"].loc[CV_YEARS, "PR-AUC"].values).sum())}
+                         for k, v in res.items()}).T
+
+cv = {"Giving rule (benchmark)": bench.loc["Giving rule (benchmark)"].loc[CV_YEARS],
+      "Amount-only logistic": run(lambda: logit(), F_AMT, CV_YEARS),
+      "Behavior logistic": run(logit, F_MAIN, CV_YEARS),
+      "Random forest": run(rf, F_MAIN, CV_YEARS),
+      "Restricted boosting (default)": run(gbm, F_MAIN, CV_YEARS)}
+summarize(cv).round(3)
+```
+
+# Hyperparameter Tuning
+
+The grid is intentionally small, and selection uses only the three cross-validation folds (mean PR-AUC), never FY2025.
+
+```{python}
+#| label: tuning
+import itertools
+grid_g = []
+for nl, mc, ne, spw in itertools.product([4, 8], [50, 200], [100, 300], [5, 30]):
+    r = run(lambda: gbm(nl, mc, ne, spw), F_MAIN, CV_YEARS)
+    grid_g.append(dict(num_leaves=nl, min_child=mc, trees=ne, pos_weight=spw,
+                       cv_PRAUC=r["PR-AUC"].mean(), cv_hits125=r["hits@125"].sum(), cv_hits1000=r["hits@1000"].sum()))
+grid_g = pd.DataFrame(grid_g).sort_values("cv_PRAUC", ascending=False)
+grid_l = {C: run(lambda C=C: logit(C), F_MAIN, CV_YEARS)["PR-AUC"].mean() for C in [0.01, 0.03, 0.1, 0.3, 1]}
+best_g, best_C = grid_g.iloc[0], max(grid_l, key=grid_l.get)
+print("Logistic C -> mean CV PR-AUC:", {k: round(v, 4) for k, v in grid_l.items()}, "| best C =", best_C)
+grid_g.head(6).round(3)
+```
+
+```{python}
+#| label: tuned-cv
+tuned = lambda: gbm(int(best_g.num_leaves), int(best_g.min_child), int(best_g.trees), best_g.pos_weight)
+cv["Behavior logistic (tuned)"] = run(lambda: logit(best_C), F_MAIN, CV_YEARS)
+cv["Restricted boosting (tuned)"] = run(tuned, F_MAIN, CV_YEARS)
+cv_table = summarize(cv)
+cv_table.round(3)
+```
+
+**Interpretation.** Every learned model beats the giving rule on mean PR-AUC, but the extra hits come almost entirely in the top 125 names. Pooled across the three folds the benchmark captures about 18 of the 55 events in its first 125 names versus 26 for tuned boosting (see table). At 1,000 names all rankings are close, since the 1,000-name list already covers most eligible high givers. The regularized logistic model improves PR-AUC but loses to the giving rule at 1,000 names, and the random forest sits in between. Shallow, heavily regularized boosting works best, consistent with having so few events.
+
+# Validation and Stress Test
+
+```{python}
+#| label: validation
+#| code-summary: "Frozen candidates evaluated on FY2024 (validation) and FY2025 (stress test), all donors and untreated donors"
+cands = {"Giving rule (benchmark)": None, "Largest-gift rule": None,
+         "Amount-only logistic": (lambda: logit(), F_AMT), "Behavior logistic (tuned)": (lambda: logit(best_C), F_MAIN),
+         "Random forest": (rf, F_MAIN), "Restricted boosting (tuned)": (tuned, F_MAIN),
+         "Restricted boosting + engagement (sensitivity)": (tuned, F_ENG)}
+fitted, rows = {}, []
+for t, label in [(2024, "Validation FY24→25"), (2025, "Stress test FY25→26")]:
+    tr, te = folds(t)
+    sc = {"Giving rule (benchmark)": te.g_t.values, "Largest-gift rule": te.max_gift_t.values}
+    for n, v in cands.items():
+        if v is None: continue
+        m = v[0]().fit(tr[v[1]], tr.y2k); fitted[(n, t)] = m
+        sc[n] = m.predict_proba(te[v[1]])[:, 1]
+    for cohort, mask in [("All donors", np.ones(len(te), bool)), ("Untreated (not contacted)", ~te.contacted.values)]:
+        for n, s in sc.items():
+            rows.append({"period": label, "cohort": cohort, "ranking": n, "events": int(te.y2k.values[mask].sum()),
+                         **evaluate(te.y2k[mask], s[mask])})
+val = pd.DataFrame(rows).set_index(["period", "cohort", "ranking"])
+val.round(3)
+```
+
+**Interpretation.** On all donors the tuned boosting model leads the giving rule at 125 names in both the validation and stress years, and its PR-AUC is several times higher. The untreated rows are a warning: with contacted donors removed only 4 (FY2024) and 8 (FY2025) events remain, a 1,000-name list captures 3 and 5 of them under the model and 3 and 4 under the giving rule, and no ranking can be separated from another. The group EDA set the real bar as the officers' roughly 1.2% hit rate among selected-but-uncontacted donors (the held-out row in the next table). A 1,000-name model list on untreated outcomes hits 0.3% to 0.5%, so this analysis does **not** show that the model beats officer judgment; the two use different pools and the comparison is only indicative.
+
+```{python}
+#| label: officer-benchmark
+#| code-summary: "Officers' selection as the operational benchmark (holdout = selected but not contacted)"
+off = p[p.t >= 2022].assign(group=lambda d: np.select([d.holdout, d.contacted], ["Selected, held out", "Selected, contacted"], "Not selected"))
+ob = off.groupby("group").y2k.agg(donor_years="size", events="sum"); ob["rate_%"] = 100 * ob.events / ob.donor_years
+ob.round(3)
+```
+
+# Capacity Scenarios and Uncertainty
+
+```{python}
+#| label: allocation
+#| code-summary: "Expected events captured at each review capacity, FY2024 and FY2025"
+rows = []
+for t in [2024, 2025]:
+    tr, te = folds(t)
+    sc = {"Giving rule (benchmark)": te.g_t.values, "Restricted boosting (tuned)": fitted[("Restricted boosting (tuned)", t)].predict_proba(te[F_MAIN])[:, 1]}
+    for k in [125, 500, 1000]:
+        for n, s in sc.items():
+            h = hits_at(te.y2k, s, k)
+            rows.append({"score year": t, "list size": k, "ranking": n, "expected events": h, "events in year": int(te.y2k.sum()),
+                         "share of events %": 100 * h / te.y2k.sum(), "precision %": 100 * h / k, "lift vs base": (h / k) / te.y2k.mean()})
+alloc = pd.DataFrame(rows).set_index(["score year", "list size", "ranking"])
+alloc.round(2)
+```
+
+```{python}
+#| label: bootstrap
+#| code-summary: "Paired household bootstrap: boosting minus giving rule, hits@125 and hits@1000"
+rng = np.random.default_rng(0)
+tr, te = folds(2024)
+te = te.assign(hhid=np.where(te.spouse_id.notna() & (te.spouse_id < te.cid), te.spouse_id, te.cid))
+uh = te.hhid.unique(); idx = te.groupby("hhid").indices
+s_m = fitted[("Restricted boosting (tuned)", 2024)].predict_proba(te[F_MAIN])[:, 1]; s_b = te.g_t.values; y = te.y2k.values
+out = {"hits@125": [], "hits@1000": []}
+for _ in range(300):
+    pick = np.concatenate([idx[h] for h in rng.choice(uh, len(uh))])
+    for k in (125, 1000):
+        out[f"hits@{k}"].append(hits_at(y[pick], s_m[pick], k) - hits_at(y[pick], s_b[pick], k))
+pd.DataFrame({k: [np.mean(v), *np.percentile(v, [2.5, 97.5])] for k, v in out.items()}, index=["mean diff", "2.5%", "97.5%"]).T.round(2)
+```
+
+Households (couples) are resampled together. The interval for hits@125 shows how much of the top-of-list advantage could be luck given only 17 events in FY2024; the interval for hits@1000 shows that the 1,000-name advantage is not distinguishable from zero.
+
+# Where the Events Come From
+
+```{python}
+#| label: former-slices
+#| code-summary: "Performance for former major donors versus first-time progression, FY2025 stress test"
+tr, te = folds(2025)
+s_m = fitted[("Restricted boosting (tuned)", 2025)].predict_proba(te[F_MAIN])[:, 1]
+rows = []
+for name, mk in [("Former major donors", te.former_major == 1), ("No earlier major year", te.former_major == 0)]:
+    d, s1, s2 = te[mk], te.g_t[mk].values, s_m[mk.values]
+    rows.append({"group": name, "donor-years": len(d), "events": int(d.y2k.sum()),
+                 "giving-rule PR-AUC": average_precision_score(d.y2k, s1), "boosting PR-AUC": average_precision_score(d.y2k, s2),
+                 "giving-rule hits@125": hits_at(d.y2k, s1, 125), "boosting hits@125": hits_at(d.y2k, s2, 125)})
+pd.DataFrame(rows).set_index("group").round(3)
+```
+
+# Final Model: In-Sample and Estimated Out-of-Sample Performance
+
+```{python}
+#| label: final
+#| code-summary: "In-sample, cross-validated and stress-test performance of the selected model and the benchmark"
+tr_all = X[X.t <= 2024]
+m_final = tuned().fit(tr_all[F_MAIN], tr_all.y2k)
+def in_sample(score_fn):
+    """Score each FY2021-24 year inside the training data and sum hits, as for the CV folds."""
+    per = [evaluate(d.y2k, score_fn(d)) for _, d in tr_all.groupby("t")]
+    return {"PR-AUC": np.mean([r["PR-AUC"] for r in per]), **{f"hits@{k}": sum(r[f"hits@{k}"] for r in per) for k in (125, 500, 1000)}}
+ins = in_sample(lambda d: m_final.predict_proba(d[F_MAIN])[:, 1])
+ins_b = in_sample(lambda d: d.g_t.values)
+cvm = cv["Restricted boosting (tuned)"]; cvb = cv["Giving rule (benchmark)"]
+t25 = val.loc[("Stress test FY25→26", "All donors")]
+final = pd.DataFrame({
+    "Model: in-sample (FY2021–24)": ins,
+    "Model: CV (mean PR-AUC; hits summed over 3 folds)": {"PR-AUC": cvm["PR-AUC"].mean(), **{f"hits@{k}": cvm[f"hits@{k}"].sum() for k in (125, 500, 1000)}},
+    "Model: stress test FY25→26": t25.loc["Restricted boosting (tuned)", ["PR-AUC", "hits@125", "hits@500", "hits@1000"]],
+    "Benchmark: in-sample": ins_b,
+    "Benchmark: CV": {"PR-AUC": cvb["PR-AUC"].mean(), **{f"hits@{k}": cvb[f"hits@{k}"].sum() for k in (125, 500, 1000)}},
+    "Benchmark: stress test": t25.loc["Giving rule (benchmark)", ["PR-AUC", "hits@125", "hits@500", "hits@1000"]]})
+print(f"In-sample: model fit on FY2021-24, hits summed over those {int(tr_all.y2k.sum())} events. CV: hits summed over the 3 folds (55 events). Stress test: 42 events.")
+final.round(3)
+```
+
+```{python}
+#| label: fig-importance
+#| fig-cap: "Feature importance (gain), final boosting model"
+imp = pd.Series(m_final.booster_.feature_importance("gain"), index=F_MAIN).sort_values().tail(12)
+imp.plot.barh(figsize=(7, 4), color="#2a78d6"); plt.xlabel("gain"); plt.tight_layout(); plt.show()
+```
+
+# Results and Business Validation
+
+**Best model.** Restricted gradient boosting (LightGBM: 4 leaves, 100 trees, minimum leaf size 200, positive-class weight 5) on 25 donor-history features, selected on cross-validated PR-AUC. Same-year engagement features (solicitation and Passport) are excluded from the primary model; adding them changes the stress-test result by about one hit.
+
+| Metric | In-sample (FY2021–24) | CV (3 folds) | Stress FY25→26 | Giving rule: CV / stress |
+|---|---|---|---|---|
+| PR-AUC | 0.288 | 0.204 | 0.325 | 0.037 / 0.087 |
+| Hits in top 125 | 48 of 70 | 26 of 55 | 24 of 42 | 18 / 14 |
+| Hits in top 1,000 | 62 of 70 | 46 of 55 | 36 of 42 | 42 / 32 |
+
+The in-sample column is optimistic by construction and covers the 70 events in FY2021–24 score years, summed by year; read the CV and stress columns as the performance estimates.
+
+**What improved over the benchmark?**
+
+- **Top of the list.** The model finds roughly 40% to 75% more events in the first 125 names than the giving rule in every period (26 versus 18 in cross-validation, 12 versus 7 in FY2024, 24 versus 14 in FY2025). A paired bootstrap on FY2024 puts the gain at about 5 events (interval roughly 1.5 to 9).
+- **At 1,000 names the gain is small.** Both approaches already capture 84% to 88% of events in FY2024; the bootstrap interval for the difference reaches zero.
+- **Why.** A few hundred former major donors have a 13% upgrade rate, versus 0.04% for the rest; a model that knows prior major history ranks them first, whereas a giving rule cannot.
+
+**What the algorithms taught us.** Amount-only logistic regression reproduces the giving rule exactly (it is a monotone function of the same variable), so any gain comes from the added history features. Regularized logistic regression improves PR-AUC but is unstable across folds. The random forest and untuned boosting are similar; tuning shallow, heavily regularized boosting roughly doubles its cross-validated PR-AUC (about 0.11 to 0.20). Larger models do not help with 10 to 28 events per year.
+
+**Can this solve the business problem?** Partly. The model can order a small review queue better than a giving rule, mainly by surfacing former major donors and rising givers. It does not demonstrate better results than officers' own selection on untreated outcomes, it cannot show that outreach causes a gift (contact roughly doubled upgrade rates in the data), and its scores are class-weighted rankings, not calibrated probabilities. Practical next steps: confirm with the sponsor whether former major donors belong on the list, keep a randomized holdout so the program's effect can be measured, calibrate the scores if dollar projections are needed, and re-validate on real data.
+
+**Limitations.** Synthetic data with a known fingerprint (exact $600 and $250 donors); 112 events overall and fewer than 20 in two of the three folds; the FY2025 → FY2026 period is a shock year; FY2021 has no prior-year history; same-year solicitation and Passport timing is unresolved (the group plans a t − 1 sensitivity).
+
+**For the group notebook.** This report uses the group's person-level $2K target and 125/500/1,000 list sizes, so its metrics can be compared directly with the other individual reports that use the same definitions.
+
+# AI Use Note
+
+- **Tools:** Claude (Anthropic) was used to build this notebook.
+- **What AI was used for:** adapting the group EDA pipeline, writing and debugging feature and model code, and drafting the interpretation text.
+- **What was ours:** the choice of target and framing (inherited from the group EDA), the modeling decisions and the interpretation, which were reviewed against the output tables.
+- **How we verified:** the pipeline reproduces the EDA's counts (160,919 eligible donor-years, 112 events); metrics use a proportional tie-break that is checked by comparing to the EDA's baseline table.

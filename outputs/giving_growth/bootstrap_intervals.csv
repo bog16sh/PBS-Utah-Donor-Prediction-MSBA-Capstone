@@ -1,0 +1,7 @@
+comparison,capacity,metric,low_95,high_95,draws
+Restricted boosting minus Current giving,500,increased,141.68966221719802,170.1856408308004,1000
+Restricted boosting minus Current giving,500,delta,6197.278743224929,76371.03921073805,1000
+Restricted boosting minus Current giving,1000,increased,283.116860090809,321.5069003893467,1000
+Restricted boosting minus Current giving,1000,delta,49714.3014077314,120139.56601175616,1000
+"Additional households 501–1000, selected model",500,increased,180.614707967623,205.9827928150608,1000
+"Additional households 501–1000, selected model",500,delta,3418.05215087891,5330.37411283963,1000

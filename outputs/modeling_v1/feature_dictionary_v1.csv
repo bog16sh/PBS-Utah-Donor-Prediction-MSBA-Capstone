@@ -1,0 +1,8 @@
+feature_family,source,availability_cutoff,notes
+score_year_giving,recognized_giving_person_fy,FY t through June 30,primary score-year amount
+payment_* / recurring_*,unite_payments,through June 30 of FY t,"positive, linked, deduplicated payments only"
+soft_* / has_daf_history,soft_credits,through June 30 of FY t,"positive, linked, exact-deduplicated credits only"
+legacy_* / tenure_years,legacy payments,before score date,history/count/tenure only; no legacy dollars
+passport_*_prior,passport_viewing,completed FY t-1,missing is ambiguous; use passport_observed_prior
+prior_campaign_*,campaign_members + codes,completed FY t-1,response fields excluded; missing is ambiguous
+prior_major / momentum_group,recognized giving history,years before FY t,reactivation context and historical trend

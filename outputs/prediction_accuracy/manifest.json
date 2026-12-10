@@ -1,0 +1,144 @@
+{
+  "synthetic": true,
+  "selected_specification": "Net hard-credit growth",
+  "retuned": false,
+  "purpose": "Post-selection error diagnostic; not an independent test or causal outreach evaluation",
+  "target": "Next-year hard-credit giving minus current-year hard-credit giving, including declines and lapses",
+  "validation_score_fys": [
+    2022,
+    2023,
+    2024
+  ],
+  "stress_score_fy": 2025,
+  "fold_aggregation": "Equal weight to validation years; RMSE = sqrt(mean fold MSE)",
+  "list_evaluation": "Same model-selected 1,000-weight list for every forecast method; fractional score ties",
+  "benchmarks": {
+    "No change": "Zero growth / next-year direct giving equals current direct giving",
+    "Training mean change": "Mean completed training change; MSE-oriented constant benchmark",
+    "Training median change": "Median completed training change; MAE-oriented constant benchmark"
+  },
+  "bias_definition": "Predicted minus actual; positive means overprediction",
+  "source_manifest_sha256": "73015f87bfd2e3f2b648cc934e80206dd1356f1c5857bf6e84fa764c0f2fcd2c",
+  "sources": {
+    "panel": {
+      "path": "outputs/modeling_v1/person_year_features_v1.csv",
+      "sha256": "e268fa08ba818c925125045b3e218c535dcdc876c91bc8be6a9114bb5584dee6"
+    },
+    "giving": {
+      "path": "outputs/modeling_v1/recognized_giving_person_fy.csv",
+      "sha256": "9e67caebd78db4413a47d0a61af1f2bc813a4b909152b710a2f4de80f467f3f8"
+    }
+  },
+  "frozen_artifacts_unchanged": true,
+  "versions": {
+    "python": "3.13.9",
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "sklearn": "1.7.2"
+  },
+  "model_parameters": {
+    "learning_rate": 0.05,
+    "max_iter": 100,
+    "max_leaf_nodes": 7,
+    "min_samples_leaf": 250,
+    "l2_regularization": 5,
+    "random_state": 42
+  },
+  "features": [
+    "current",
+    "log_current",
+    "previous",
+    "log_previous",
+    "prior_observed",
+    "prior_change",
+    "prior_growth",
+    "current_hard",
+    "soft_share",
+    "historic_max",
+    "years_active",
+    "prior_mean",
+    "prior_std",
+    "prior_major",
+    "is_recurring_t",
+    "score_year_payment_count",
+    "score_year_max_payment",
+    "payment_count_to_score",
+    "modern_years_active",
+    "has_daf_history",
+    "has_legacy_history",
+    "legacy_years_active",
+    "tenure_years",
+    "passport_titles_prior",
+    "passport_observed_prior",
+    "prior_campaign_record_count",
+    "campaign_observed_prior"
+  ],
+  "code_sha256": {
+    "prediction_accuracy.py": "238a09ccc09b459c8f6dd7e3a0a3cdbe394477fec05b2cb03964ce4254a3f1ee",
+    "donation_value_modeling.py": "29823bffbf1dddbd2ed16c25a497afa0683cbf7401567b87537445d345f0a68b",
+    "giving_growth_modeling.py": "e2f86b9ca8ceb19116e5e0b8de944e9cf9fff6351ae92fab5098c381506d7c9e"
+  },
+  "uncertainty": "1000 paired household bootstrap draws jointly across validation years; fixed fits and fixed list weights; excludes retraining and selection uncertainty",
+  "row_spot_checks": [
+    {
+      "score_fy": 2022,
+      "row": 0,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2022,
+      "row": 15396,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2022,
+      "row": 30792,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2023,
+      "row": 0,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2023,
+      "row": 16390,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2023,
+      "row": 32779,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2024,
+      "row": 0,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2024,
+      "row": 16162,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2024,
+      "row": 32323,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2025,
+      "row": 0,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2025,
+      "row": 16220,
+      "target_and_error_reconciled": true
+    },
+    {
+      "score_fy": 2025,
+      "row": 32439,
+      "target_and_error_reconciled": true
+    }
+  ]
+}

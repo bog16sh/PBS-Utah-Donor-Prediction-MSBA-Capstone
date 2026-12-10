@@ -1,0 +1,22 @@
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.qmd text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.csv text eol=lf
+*.svg text eol=lf
+*.sh text eol=lf
+*.pdf binary
+*.png binary
+*.zip binary
+*.docx binary
+*.pptx binary
+
+# Renderers emit significant multiline path/style strings. Markdown also uses
+# trailing spaces for deliberate line breaks; retain the original documents.
+*.svg -whitespace
+*.html -whitespace
+*.md whitespace=-blank-at-eol

@@ -1,0 +1,16 @@
+{
+  "source_manifest_sha256": "73015f87bfd2e3f2b648cc934e80206dd1356f1c5857bf6e84fa764c0f2fcd2c",
+  "audit_inputs": {
+    "manifest.json": "493020da44b38416ecd243227d25435df435736d37e10740c723481608dbd1da",
+    "average_errors.csv": "4cc8e9792245bcdf47cefae6cbd9984429235c716c6f35c2f2ca0fec45588839",
+    "fold_errors.csv": "fe1afcc52f3fec531ac2b49bd3fa55158185bac7e0d862633fa3e0e2063940b8"
+  },
+  "scope": "Same model-selected 1000",
+  "palette": {
+    "model": "#2638C4",
+    "no_change": "#8890A8"
+  },
+  "colour_meaning": "Identity only; green is the focal model, not a claim that it wins both measures.",
+  "display_precision": "Nearest dollar for both metrics; full precision preserved in aggregate CSV.",
+  "no_retraining": true
+}

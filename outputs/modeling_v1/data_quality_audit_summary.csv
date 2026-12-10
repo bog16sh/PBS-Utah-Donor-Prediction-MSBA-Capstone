@@ -1,0 +1,11 @@
+source,check_result,rows,amount
+payments,discarded_duplicate_event_copy,1221,12893.0
+payments,failed_person_linkage,37690,2237072.0
+payments,included,1682701,17829077.0
+payments,nonpositive_amount,1086,0.0
+soft_credits,exact_duplicate,79,23624.0
+soft_credits,failed_person_linkage,79,30768.0
+soft_credits,included,3953,1802435.0
+soft_credits,nonpositive_amount,34,0.0
+legacy_payments,valid_person_link,986729,28916024.0
+legacy_payments,linkage_copy_candidate,432256,12598066.0

@@ -1,0 +1,11 @@
+comparison,capacity,metric,low_95,high_95,draws
+Net hard-credit growth minus Net hard-credit growth,1000,hard_delta,0.0,0.0,1000
+Net hard-credit growth minus Any giving increase,1000,hard_delta,20188.344136551837,28088.690269618233,1000
+Net hard-credit growth minus Current hard-credit giving,1000,hard_delta,165228.7368199102,179755.04231748654,1000
+Net hard-credit growth minus Next-year hard-credit dollars,1000,hard_delta,77507.93210333535,89245.72675932667,1000
+Net hard-credit growth absolute,1000,hard_delta,30310.798413230103,38307.12795752641,1000
+Net hard-credit growth minus Net hard-credit growth,1000,next_hard,0.0,0.0,1000
+Net hard-credit growth minus Any giving increase,1000,next_hard,36764.489240251925,46261.05712211163,1000
+Net hard-credit growth minus Current hard-credit giving,1000,next_hard,-129275.59126038014,-114932.38985123776,1000
+Net hard-credit growth minus Next-year hard-credit dollars,1000,next_hard,-180159.15571828553,-167699.72451274222,1000
+Net hard-credit growth absolute,1000,next_hard,52164.2334954257,61372.57669080557,1000

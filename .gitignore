@@ -1,0 +1,59 @@
+# Local datasets and reproducible intermediate tables (not Git LFS pointers).
+/Data/
+/donor_prediction_capstone_project/tables/
+/outputs/modeling_v1/*
+!/outputs/modeling_v1/data_quality_audit_summary.csv
+!/outputs/modeling_v1/feature_audit_v1.csv
+!/outputs/modeling_v1/feature_dictionary_v1.csv
+!/outputs/modeling_v1/feature_leakage_checks_v1.csv
+!/outputs/modeling_v1/modeling_cohort_summary.csv
+/outputs/group_modeling/
+/outputs/prediction_accuracy/household_predictions.csv
+
+# Staff state, imports, sessions and private configuration.
+/donor_ops_hub/local/
+/.demo/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3-wal
+*.sqlite3-shm
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+
+# Generated working files and environments.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.quarto/
+.ipynb_checkpoints/
+*_files/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+*.part
+.DS_Store
+._*
+*.swp
+*.tmp
+~$*
+/.deck_build/
+/runtime/
+/archive/
+/Presentation/.pdf-build-*/
+
+# Source slide deck exceeds GitHub's regular file-size limit.
+/docs/reference/PBS-Utah-for-MSBA-Capstone.pptx
+
+# Generated dashboard releases: retain the reviewed synthetic demo only.
+/deliverables/*.zip
+!/deliverables/PBS_Giving_360_Team.zip

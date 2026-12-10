@@ -1,0 +1,19 @@
+{
+  "analysis_manifest_sha256": "73015f87bfd2e3f2b648cc934e80206dd1356f1c5857bf6e84fa764c0f2fcd2c",
+  "comparison_sha256": "6669a923c260dbb6d0658dfca9e293aaf7b407c686a45bae4711b7500bfbadee",
+  "values": {
+    "selected_growth": 34299.98598033909,
+    "households_per_list": 1000,
+    "validation_years": 3,
+    "team": [
+      "Bogdan Shalimov",
+      "Chance Hansen",
+      "Anna Reimers",
+      "Matthew Lebrecht"
+    ]
+  },
+  "no_retraining": true,
+  "result_label": "Observed synthetic historical change; not predicted or outreach-caused revenue",
+  "display_precision": "Uniform $0.1k for dollar comparisons; source values remain unrounded.",
+  "branding": "PBS Utah rendered as text; no imitation of an official logo."
+}

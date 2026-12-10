@@ -1,0 +1,9 @@
+check,passed,detail
+person_year_key_unique,True,one row per person and score FY
+target_totals_2000,True,112 expected $2K events
+target_totals_1200,True,269 expected $1.2K events
+no_prohibited_feature_columns,True,"no snapshots, campaign responses, or cultivation fields"
+no_id_as_candidate_predictor,True,IDs only join/group rows
+no_label_as_candidate_predictor,True,labels excluded from candidate features
+passport_missingness_explicit,True,ambiguous absence has an observation flag
+campaign_missingness_explicit,True,ambiguous absence has an observation flag

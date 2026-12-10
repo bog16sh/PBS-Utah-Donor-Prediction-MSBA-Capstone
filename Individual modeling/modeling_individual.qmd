@@ -1,0 +1,573 @@
+---
+title: "PBS Utah Donor Prospect Analytics: Individual Modeling"
+author: "Anna Reimers"
+format:
+  html:
+    toc: true
+    number-sections: true
+    code-fold: show
+    code-tools: true
+    embed-resources: true
+    theme: none
+execute:
+  echo: true
+  warning: false
+  message: false
+jupyter: python3
+---
+
+## Executive summary
+
+Officers select about 1,000 donors a year, and a random subset of them gets called. That randomized experiment shows what a call actually does: across 2022–2025, a call roughly doubled the chance that a donor giving under \$1,200 would give \$1,200 or more the next year (5.0% vs. 2.4%), but most of that benefit was concentrated among donors in the top half of the list by current giving. Calling only that top half would have retained 91% of the extra upgrades while making only half as many calls. Across three years of time-based testing, none of five statistical models, including three uplift models, beat the simple rule of ranking by current giving, so I recommend that rule plus a continued random holdout to keep measuring the effect.
+
+# Data and split
+
+Train on FY2022–23, validate on FY2024, and reserve FY2025 as a shock-year test. Household members will remain in the same split.
+
+```{python}
+#| label: setup
+#| code-summary: "Load the modeling panel and cultivation data; define ranking evaluation helpers"
+from pathlib import Path
+
+import pandas as pd
+from sklearn.metrics import average_precision_score
+
+DATA_DIR = Path("data")
+panel = pd.read_parquet(DATA_DIR / "panel.parquet")
+cultivation = pd.read_parquet(DATA_DIR / "cultivation.parquet")
+
+# Copied from eda_group.qmd's tbl-baselines cell.
+def expected_hits(d, score, k):
+    g = d.groupby(d[score].fillna(0)).y2k.agg(["size", "sum"]).sort_index(ascending=False)
+    before = g["size"].cumsum() - g["size"]
+    take = (k - before).clip(lower=0).clip(upper=g["size"])
+    return float((take / g["size"] * g["sum"]).sum())
+
+def evaluate(d, score, ks=(125, 500, 1000)):
+    ap = average_precision_score(d.y2k, d[score].fillna(0))
+    out = {"PR-AUC": ap, "PR-AUC lift": ap / d.y2k.mean()}
+    for k in ks:
+        h = expected_hits(d, score, k)
+        out[f"hits@{k}"] = h; out[f"lift@{k}"] = (h / k) / d.y2k.mean()
+    return out
+```
+
+## Problem and design
+
+| Item | Definition |
+|---|---|
+| Business problem | Officers can call ~750 of ~1,000 selected donors a year; who should they prioritize? |
+| Analytic question | Which donors on the list gain most from a call? |
+| Unit | Donor-year on the officers' list |
+| Targets | `y1200` primary, `y2k` secondary |
+| Benchmark | Calling the list in no priority order |
+| Validation | Expanding-window folds 2023–2025, household bootstrap |
+
+## Split counts
+
+This table lists eligible rows, outcomes, contact status, and former-major status by split.
+
+```{python}
+#| label: split-counts
+#| code-summary: "Print outcome, treatment, and former-major counts by split"
+split_labels = {2022: "Train FY2022–23", 2023: "Train FY2022–23",
+                2024: "Validation FY2024", 2025: "Test FY2025 (shock year)"}
+split_counts = (
+    panel.loc[panel["t"].isin(split_labels)]
+    .assign(split=lambda d: d["t"].map(split_labels),
+            former_major=lambda d: d["prior_major"].eq("Former major donor"))
+    .groupby(["split", "t"], sort=True)
+    .agg(rows=("cid", "size"), y2k_events=("y2k", "sum"),
+         contacted_rows=("contacted", "sum"), former_major_rows=("former_major", "sum"))
+)
+print(split_counts.to_string())
+```
+
+## Features and leakage controls
+
+- Features: `g_t`, `max_gift_t`, `max_gift_modern`, `n_pay_t`, `outright_t`,
+  `annualized_recurring_t`, `soft_amt_to_t`, `has_daf`, `has_soft`, `tenure_years`,
+  `has_legacy`, `legacy_years`, `modern_years_active`, `n_upgrade_gifts`,
+  `pp_observed_t`, and the derived `former_major` flag.
+- Features use only data through June 30 of the score year.
+- Cultivation and contact fields define treated and held-out groups; they are not predictors except
+  for the `contacted` flag and its interactions inside the single-model uplift specification.
+
+# Part A (main)
+
+## Selected pool
+
+This table lists selected, contacted, and holdout counts and outcomes by fiscal year.
+
+```{python}
+#| label: selected-pool
+#| code-summary: "Print selected-pool contact and holdout outcomes by year"
+import numpy as np
+
+cultivation_flags = (
+    cultivation.groupby(["cid", "t"], as_index=False)
+    .agg(contacted=("contacted", "max"), holdout=("holdout", "max"))
+)
+selected_pool = (
+    panel.merge(cultivation_flags, on=["cid", "t"], how="inner", suffixes=("", "_cult"), validate="many_to_one")
+    .loc[lambda d: d["t"].between(2021, 2025)]
+    .assign(contacted=lambda d: d["contacted_cult"].fillna(d["contacted"]).astype(bool),
+            holdout=lambda d: d["holdout"].astype(bool))
+    .drop(columns="contacted_cult")
+)
+
+year_rows = []
+for year in range(2021, 2026):
+    d = selected_pool.loc[selected_pool["t"].eq(year)]
+    for group, mask in [("selected", pd.Series(True, index=d.index)),
+                        ("contacted", d["contacted"]), ("holdout", d["holdout"])]:
+        x = d.loc[mask]
+        year_rows.append({"year": year, "group": group, "n": len(x),
+                          "y1200_events": int(x["y1200"].sum()), "y1200_rate": x["y1200"].mean(),
+                          "y2k_events": int(x["y2k"].sum()), "y2k_rate": x["y2k"].mean()})
+print(pd.DataFrame(year_rows).set_index(["year", "group"]).round(4).to_string())
+```
+
+## Overall contact effect
+
+This table lists pooled contacted-versus-holdout outcome rates and household-bootstrap intervals.
+
+```{python}
+#| label: overall-contact-effect
+#| code-summary: "Print household-bootstrap pooled contact effects"
+def contact_effect(d, target):
+    return d.loc[d["contacted"], target].mean() - d.loc[d["holdout"], target].mean()
+
+def household_bootstrap_interval(d, target, draws=1000, seed=42):
+    rng = np.random.default_rng(seed)
+    household_totals = (
+        d.assign(contacted_events=d[target] * d["contacted"], holdout_events=d[target] * d["holdout"])
+        .groupby("household", sort=False)
+        .agg(contacted_n=("contacted", "sum"), holdout_n=("holdout", "sum"),
+             contacted_events=("contacted_events", "sum"), holdout_events=("holdout_events", "sum"))
+    )
+    values = household_totals.to_numpy()
+    sampled = values[rng.integers(len(values), size=(draws, len(values)))].sum(axis=1)
+    estimates = sampled[:, 2] / sampled[:, 0] - sampled[:, 3] / sampled[:, 1]
+    return np.quantile(estimates, [0.025, 0.975])
+
+overall_rows = []
+for target in ["y1200", "y2k"]:
+    ci_low, ci_high = household_bootstrap_interval(selected_pool, target)
+    overall_rows.append({"target": target,
+                         "contacted_n": int(selected_pool["contacted"].sum()),
+                         "holdout_n": int(selected_pool["holdout"].sum()),
+                         "contacted_events": int(selected_pool.loc[selected_pool["contacted"], target].sum()),
+                         "holdout_events": int(selected_pool.loc[selected_pool["holdout"], target].sum()),
+                         "contacted_minus_holdout": contact_effect(selected_pool, target),
+                         "ci_2.5%": ci_low, "ci_97.5%": ci_high})
+print(pd.DataFrame(overall_rows).set_index("target").round(4).to_string())
+```
+
+## Effect by segment
+
+This table lists contacted-versus-holdout outcome rates and intervals within each segment.
+
+```{python}
+#| label: contact-effect-by-segment
+#| code-summary: "Print household-bootstrap contact effects within predefined segments"
+pool_median_giving = selected_pool["g_t"].median()
+segments = {
+    "Former major donor": selected_pool["prior_major"].eq("Former major donor"),
+    "Not former major donor": ~selected_pool["prior_major"].eq("Former major donor"),
+    "Giving below pool median": selected_pool["g_t"] < pool_median_giving,
+    "Giving at/above pool median": selected_pool["g_t"] >= pool_median_giving,
+    "Recurring": selected_pool["is_recurring_t"].astype(bool),
+    "Not recurring": ~selected_pool["is_recurring_t"].astype(bool),
+}
+segment_rows = []
+for segment, mask in segments.items():
+    d = selected_pool.loc[mask]
+    for target in ["y1200", "y2k"]:
+        ci_low, ci_high = household_bootstrap_interval(d, target)
+        segment_rows.append({"segment": segment, "target": target,
+                             "contacted_n": int(d["contacted"].sum()), "holdout_n": int(d["holdout"].sum()),
+                             "contacted_events": int(d.loc[d["contacted"], target].sum()),
+                             "holdout_events": int(d.loc[d["holdout"], target].sum()),
+                             "contacted_minus_holdout": contact_effect(d, target),
+                             "ci_2.5%": ci_low, "ci_97.5%": ci_high})
+print(pd.DataFrame(segment_rows).set_index(["segment", "target"]).round(4).to_string())
+```
+
+## Segment effect chart
+
+This figure shows y1200 contacted-minus-held-out effects and household-bootstrap 95% intervals by segment.
+
+```{python}
+#| label: segment-effect-chart
+#| code-summary: "Plot y1200 contact effects and 95% intervals by segment"
+import matplotlib.pyplot as plt
+
+segment_plot = pd.DataFrame(segment_rows).query("target == 'y1200'").copy()
+labels = ["Former", "Not former", "Giving below median", "Giving at/above median",
+          "Recurring", "Not recurring"]
+segment_plot["label"] = labels
+segment_plot["lower"] = segment_plot["contacted_minus_holdout"] - segment_plot["ci_2.5%"]
+segment_plot["upper"] = segment_plot["ci_97.5%"] - segment_plot["contacted_minus_holdout"]
+
+fig, ax = plt.subplots(figsize=(9, 4.8))
+ax.bar(segment_plot["label"], segment_plot["contacted_minus_holdout"], color="#2a78d6")
+ax.errorbar(segment_plot["label"], segment_plot["contacted_minus_holdout"],
+            yerr=[segment_plot["lower"], segment_plot["upper"]], fmt="none", color="black", capsize=4)
+ax.axhline(0, color="black", linewidth=0.8)
+ax.set(ylabel="Called minus held-out y1200 rate", title="Contact effect by segment")
+ax.tick_params(axis="x", rotation=25)
+fig.tight_layout()
+fig.savefig("segment_effects.png", dpi=160)
+plt.show()
+```
+
+## Uplift model
+
+This table lists the training rows and y1200 events for each treatment-specific model.
+
+```{python}
+#| label: uplift-model
+#| code-summary: "Fit treatment-specific y1200 models and calculate uplift scores"
+from sklearn.linear_model import LogisticRegression
+
+dollar_features = ["g_t", "max_gift_t", "max_gift_modern", "outright_t", "annualized_recurring_t", "soft_amt_to_t"]
+other_features = ["n_pay_t", "has_daf", "has_soft", "tenure_years", "has_legacy", "legacy_years",
+                  "modern_years_active", "n_upgrade_gifts", "pp_observed_t"]
+
+def make_features(d):
+    X = pd.DataFrame(index=d.index)
+    for feature in dollar_features:
+        X[feature] = np.log1p(d[feature].clip(lower=0))
+    for feature in other_features:
+        X[feature] = d[feature]
+    X["tenure_years"] = X["tenure_years"].clip(lower=0, upper=40)
+    X["former_major"] = d["prior_major"].eq("Former major donor")
+    return X.fillna(0).astype(float)
+
+scored_frames, training_rows = [], []
+for evaluation_year in [2024, 2025]:
+    train = selected_pool.loc[selected_pool["t"].between(2021, evaluation_year - 1)]
+    evaluation = selected_pool.loc[selected_pool["t"].eq(evaluation_year)].copy()
+    X_train, X_eval = make_features(train), make_features(evaluation)
+    mean, std = X_train.mean(), X_train.std().replace(0, 1)
+    models = {}
+    for treatment, label in [(True, "contacted"), (False, "holdout")]:
+        treatment_train = train.loc[train["contacted"].eq(treatment)]
+        model = LogisticRegression(C=0.3, class_weight="balanced", max_iter=2000)
+        model.fit(((X_train - mean) / std).loc[treatment_train.index], treatment_train["y1200"])
+        models[label] = model
+        training_rows.append({"evaluation_year": evaluation_year, "model": label,
+                              "training_rows": len(treatment_train), "y1200_events": int(treatment_train["y1200"].sum())})
+    X_eval_standardized = (X_eval - mean) / std
+    evaluation["uplift_score"] = (models["contacted"].predict_proba(X_eval_standardized)[:, 1]
+                                  - models["holdout"].predict_proba(X_eval_standardized)[:, 1])
+    scored_frames.append(evaluation)
+
+scored = pd.concat(scored_frames, ignore_index=True)
+print(pd.DataFrame(training_rows).to_string(index=False))
+```
+
+## Response model coefficients
+
+This table lists the 10 largest standardized coefficients from the contacted-row y1200 response model.
+
+```{python}
+#| label: response-model-coefficients
+#| code-summary: "Print the largest standardized response-model coefficients"
+response_training = selected_pool.loc[selected_pool["contacted"] & selected_pool["t"].between(2022, 2024)]
+X_response = make_features(response_training)
+response_mean = X_response.mean()
+response_std = X_response.std().replace(0, 1)
+response_model = LogisticRegression(C=0.3, class_weight="balanced", max_iter=2000)
+response_model.fit((X_response - response_mean) / response_std, response_training["y1200"])
+response_coefficients = (
+    pd.DataFrame({"feature": X_response.columns, "coefficient": response_model.coef_[0]})
+    .assign(absolute_coefficient=lambda d: d["coefficient"].abs())
+    .sort_values("absolute_coefficient", ascending=False)
+    .head(10)
+)
+print(response_coefficients.round(4).to_string(index=False))
+```
+
+The response model's strongest predictor is current-year giving, which makes it clear why the simple giving rule is so hard to beat. Other features, such as large soft-credit amounts, more payments, and a long donation history, increase the chance of an upgrade, while monthly recurring donors are less likely to move to \$1,200 or more. Because several of these features are correlated, the signs show direction but not precise effects.
+
+## Uplift and giving comparison
+
+This table lists contacted-minus-holdout y1200 rates in score-ranked halves.
+
+```{python}
+#| label: uplift-results
+#| code-summary: "Print top-half and bottom-half y1200 effects by ranking method"
+def half_effects(d, score):
+    ranked = d.sort_values([score, "cid"], ascending=[False, True]).reset_index(drop=True)
+    ranked["half"] = np.where(ranked.index < int(np.ceil(len(ranked) / 2)), "Top half", "Bottom half")
+    rows = []
+    for half, x in ranked.groupby("half", sort=False):
+        rows.append({"half": half, "n": len(x),
+                     "contacted_n": int(x["contacted"].sum()), "holdout_n": int(x["holdout"].sum()),
+                     "contacted_events": int(x.loc[x["contacted"], "y1200"].sum()),
+                     "holdout_events": int(x.loc[x["holdout"], "y1200"].sum()),
+                     "contacted_minus_holdout_y1200": contact_effect(x, "y1200")})
+    return rows
+
+uplift_rows = []
+for year in [2024, 2025]:
+    d = scored.loc[scored["t"].eq(year)]
+    for method, score in [("Uplift score", "uplift_score"), ("Score-year giving", "g_t")]:
+        for row in half_effects(d, score):
+            uplift_rows.append({"year": year, "ranking": method, **row})
+print(pd.DataFrame(uplift_rows).set_index(["year", "ranking", "half"]).round(4).to_string())
+```
+
+## Call allocation policies
+
+This table lists call counts, estimated extra upgrades, and bootstrap intervals by allocation policy.
+
+```{python}
+#| label: call-allocation-policies
+#| code-summary: "Print policy-specific estimated upgrades from calls"
+def giving_policy_masks(d):
+    ranked = d.sort_values(["g_t", "cid"], ascending=[False, True])
+    top_index = ranked.head(int(np.ceil(len(ranked) / 2))).index
+    top_half = d.index.isin(top_index)
+    former_major = d["prior_major"].eq("Former major donor")
+    return {
+        "A. Everyone": pd.Series(True, index=d.index),
+        "B. Top-half giving": pd.Series(top_half, index=d.index),
+        "C. Bottom-half giving": pd.Series(~top_half, index=d.index),
+        "D. Former + top-half": pd.Series(former_major | top_half, index=d.index),
+    }
+
+policy_rows = []
+cohorts = [("Pooled 2022–25", selected_pool.loc[selected_pool["t"].between(2022, 2025)]),
+           ("2024", selected_pool.loc[selected_pool["t"].eq(2024)]),
+           ("2025", selected_pool.loc[selected_pool["t"].eq(2025)])]
+for cohort, d in cohorts:
+    for target in ["y1200", "y2k"]:
+        policy_effects = {}
+        for policy, mask in giving_policy_masks(d).items():
+            group = d.loc[mask]
+            calls = len(group)
+            effect = contact_effect(group, target)
+            ci_low, ci_high = household_bootstrap_interval(group, target)
+            policy_effects[policy] = effect * calls
+            policy_rows.append({
+                "cohort": cohort, "target": target, "policy": policy, "calls": calls,
+                "contact_effect": effect, "extra_upgrades": effect * calls,
+                "extra_per_100_calls": effect * 100,
+                "extra_ci_low": ci_low * calls, "extra_ci_high": ci_high * calls,
+            })
+        for row in policy_rows[-4:]:
+            row["share_of_A"] = row["extra_upgrades"] / policy_effects["A. Everyone"]
+
+policy_results = pd.DataFrame(policy_rows).set_index(["cohort", "target", "policy"])
+print(policy_results.round(3).to_string())
+```
+
+# Model comparison
+
+## Expanding-window rankings
+
+This table lists top-slice estimated extra upgrades and Qini coefficients by fold and ranking.
+
+```{python}
+#| label: model-comparison
+#| code-summary: "Print expanding-window ranking metrics and save pooled Qini curves"
+from sklearn.ensemble import HistGradientBoostingClassifier
+import matplotlib.pyplot as plt
+
+ranking_names = [
+    "Random", "Giving", "Giving + former", "Response logit",
+    "Two-logit uplift", "Two-HGB uplift", "Single-logit uplift",
+]
+ranking_ids = ["random", "giving", "giving_former", "response", "two_logit", "two_hgb", "single_logit"]
+grid = np.linspace(0, 1, 101)
+
+def standardize(train_X, score_X):
+    mean = train_X.mean()
+    std = train_X.std().replace(0, 1)
+    return (train_X - mean) / std, (score_X - mean) / std
+
+def single_uplift_X(base_X, contacted):
+    out = base_X.copy()
+    out["contacted"] = contacted
+    for feature in base_X.columns:
+        out[f"contacted_x_{feature}"] = base_X[feature] * contacted
+    return out
+
+def extra_from_order(d, order, target, fraction):
+    n = int(np.ceil(len(d) * fraction))
+    called = d["contacted"].to_numpy()[order[:n]]
+    held = d["holdout"].to_numpy()[order[:n]]
+    outcome = d[target].to_numpy()[order[:n]]
+    return n * (outcome[called].mean() - outcome[held].mean())
+
+def qini_curve(d, order, target):
+    called = d["contacted"].to_numpy()[order]
+    held = d["holdout"].to_numpy()[order]
+    outcome = d[target].to_numpy()[order]
+    called_n = np.cumsum(called)
+    held_n = np.cumsum(held)
+    called_events = np.cumsum(outcome * called)
+    held_events = np.cumsum(outcome * held)
+    positions = np.ceil(grid[1:] * len(d)).astype(int) - 1
+    called_rate = np.divide(called_events[positions], called_n[positions],
+                            out=np.zeros(len(positions)), where=called_n[positions] > 0)
+    held_rate = np.divide(held_events[positions], held_n[positions],
+                          out=np.zeros(len(positions)), where=held_n[positions] > 0)
+    values = (positions + 1) * (called_rate - held_rate)
+    return np.r_[0.0, values]
+
+comparison_rows, curve_store, evaluation_frames = [], {}, []
+rng = np.random.default_rng(42)
+for evaluation_year in [2023, 2024, 2025]:
+    train = selected_pool.loc[selected_pool["t"].between(2022, evaluation_year - 1)]
+    evaluation = selected_pool.loc[selected_pool["t"].eq(evaluation_year)].copy().reset_index(drop=True)
+    X_train_raw, X_eval_raw = make_features(train), make_features(evaluation)
+    X_train, X_eval = standardize(X_train_raw, X_eval_raw)
+
+    response = LogisticRegression(C=0.3, class_weight="balanced", max_iter=2000)
+    response_train = train.loc[train["contacted"]]
+    response.fit(X_train.loc[response_train.index], response_train["y1200"])
+
+    two_logit, two_hgb = {}, {}
+    for treatment, name in [(True, "called"), (False, "held")]:
+        subset = train.loc[train["contacted"].eq(treatment)]
+        logit = LogisticRegression(C=0.3, class_weight="balanced", max_iter=2000)
+        hgb = HistGradientBoostingClassifier(max_depth=2, learning_rate=0.05, max_iter=150,
+                                             min_samples_leaf=50, class_weight="balanced", random_state=42)
+        logit.fit(X_train.loc[subset.index], subset["y1200"])
+        hgb.fit(X_train.loc[subset.index], subset["y1200"])
+        two_logit[name], two_hgb[name] = logit, hgb
+
+    single_train = single_uplift_X(X_train_raw, train["contacted"].astype(int))
+    single_eval_called = single_uplift_X(X_eval_raw, 1)
+    single_eval_held = single_uplift_X(X_eval_raw, 0)
+    single_train, single_eval_called = standardize(single_train, single_eval_called)
+    _, single_eval_held = standardize(single_uplift_X(X_train_raw, train["contacted"].astype(int)), single_eval_held)
+    single = LogisticRegression(C=0.3, class_weight="balanced", max_iter=2000)
+    single.fit(single_train, train["y1200"])
+
+    scores = {
+        "giving": evaluation["g_t"].to_numpy(),
+        "giving_former": evaluation["prior_major"].eq("Former major donor").astype(int).to_numpy() * 1e12 + evaluation["g_t"].to_numpy(),
+        "response": response.predict_proba(X_eval)[:, 1],
+        "two_logit": two_logit["called"].predict_proba(X_eval)[:, 1] - two_logit["held"].predict_proba(X_eval)[:, 1],
+        "two_hgb": two_hgb["called"].predict_proba(X_eval)[:, 1] - two_hgb["held"].predict_proba(X_eval)[:, 1],
+        "single_logit": single.predict_proba(single_eval_called)[:, 1] - single.predict_proba(single_eval_held)[:, 1],
+    }
+    orders = {key: np.lexsort((evaluation["cid"].to_numpy(), -value)) for key, value in scores.items()}
+    random_orders = [rng.permutation(len(evaluation)) for _ in range(200)]
+
+    for target in ["y1200", "y2k"]:
+        total_extra = contact_effect(evaluation, target) * len(evaluation)
+        for rank_id, rank_name in zip(ranking_ids, ranking_names):
+            if rank_id == "random":
+                extras25 = np.mean([extra_from_order(evaluation, order, target, 0.25) for order in random_orders])
+                extras50 = np.mean([extra_from_order(evaluation, order, target, 0.50) for order in random_orders])
+                curve = np.mean([qini_curve(evaluation, order, target) for order in random_orders], axis=0)
+            else:
+                extras25 = extra_from_order(evaluation, orders[rank_id], target, 0.25)
+                extras50 = extra_from_order(evaluation, orders[rank_id], target, 0.50)
+                curve = qini_curve(evaluation, orders[rank_id], target)
+                evaluation[f"top50_{rank_id}"] = False
+                evaluation.loc[orders[rank_id][:int(np.ceil(len(evaluation) * 0.50))], f"top50_{rank_id}"] = True
+            qini = np.trapezoid(curve - grid * total_extra, grid) / len(evaluation)
+            comparison_rows.append({"fold": evaluation_year, "ranking": rank_name, "rank_id": rank_id,
+                                    "target": target, "n": len(evaluation), "extra_top25": extras25,
+                                    "extra_top50": extras50, "qini": qini})
+            curve_store[(evaluation_year, target, rank_id)] = curve
+    evaluation_frames.append(evaluation)
+
+model_comparison = pd.DataFrame(comparison_rows)
+pooled_rows, pooled_curves = [], {}
+for target in ["y1200", "y2k"]:
+    total_n = sum(len(d) for d in evaluation_frames)
+    total_extra = sum(contact_effect(d, target) * len(d) for d in evaluation_frames)
+    for rank_id, rank_name in zip(ranking_ids, ranking_names):
+        curve = sum(curve_store[(year, target, rank_id)] for year in [2023, 2024, 2025])
+        pooled_curves[(target, rank_id)] = curve
+        rows = model_comparison.loc[(model_comparison["target"].eq(target)) & (model_comparison["rank_id"].eq(rank_id))]
+        pooled_rows.append({"fold": "Pooled", "ranking": rank_name, "rank_id": rank_id, "target": target,
+                            "n": total_n, "extra_top25": rows["extra_top25"].sum(),
+                            "extra_top50": rows["extra_top50"].sum(),
+                            "qini": np.trapezoid(curve - grid * total_extra, grid) / total_n})
+model_comparison = pd.concat([model_comparison, pd.DataFrame(pooled_rows)], ignore_index=True)
+print(model_comparison.drop(columns="rank_id").round(3).to_string(index=False))
+```
+
+## Pooled Qini curves
+
+This figure shows pooled y1200 cumulative estimated extra upgrades by ranking fraction.
+
+```{python}
+#| label: qini-plot
+#| code-summary: "Plot pooled y1200 Qini curves for all rankings"
+fig, ax = plt.subplots(figsize=(9, 5))
+for rank_id, rank_name in zip(ranking_ids, ranking_names):
+    ax.plot(grid, pooled_curves[("y1200", rank_id)], label=rank_name)
+ax.axhline(0, color="black", linewidth=0.7)
+ax.set(xlabel="Fraction of ranked selected pool", ylabel="Cumulative estimated extra y1200 upgrades",
+       title="Pooled Qini curves: 2023–2025")
+ax.legend(fontsize=8, ncol=2)
+fig.tight_layout()
+fig.savefig("qini.png", dpi=160)
+plt.show()
+```
+
+## Pooled top-half bootstrap differences
+
+This table lists pooled top-half extra-upgrade differences from score-year giving and intervals.
+
+```{python}
+#| label: model-comparison-bootstrap
+#| code-summary: "Print household-bootstrap differences from score-year giving"
+comparison_eval = pd.concat(evaluation_frames, ignore_index=True)
+
+def bootstrap_top50_extra(d, top50_col, target, draws=1000, seed=42):
+    rng = np.random.default_rng(seed)
+    households = pd.Index(d["household"].drop_duplicates())
+    totals = (
+        d.assign(member=d[top50_col].astype(bool),
+                 called_n=d["contacted"], held_n=d["holdout"],
+                 called_events=d[target] * d["contacted"], held_events=d[target] * d["holdout"])
+        .groupby(["household", "member"], sort=False)
+        .agg(called_n=("called_n", "sum"), held_n=("held_n", "sum"),
+             called_events=("called_events", "sum"), held_events=("held_events", "sum"))
+        .reindex(pd.MultiIndex.from_product([households, [False, True]], names=["household", "member"]), fill_value=0)
+        .to_numpy()
+        .reshape(len(households), 2, 4)
+    )
+    sampled = totals[rng.integers(len(households), size=(draws, len(households)))].sum(axis=1)[:, 1, :]
+    effect = sampled[:, 2] / sampled[:, 0] - sampled[:, 3] / sampled[:, 1]
+    return effect * (sampled[:, 0] + sampled[:, 1])
+
+bootstrap_rows = []
+for target in ["y1200", "y2k"]:
+    giving_boot = bootstrap_top50_extra(comparison_eval, "top50_giving", target)
+    giving_extra = model_comparison.query("fold == 'Pooled' and target == @target and rank_id == 'giving'").iloc[0]["extra_top50"]
+    for rank_id, rank_name in zip(ranking_ids[1:], ranking_names[1:]):
+        rank_boot = bootstrap_top50_extra(comparison_eval, f"top50_{rank_id}", target)
+        diff = rank_boot - giving_boot
+        rank_extra = model_comparison.query("fold == 'Pooled' and target == @target and rank_id == @rank_id").iloc[0]["extra_top50"]
+        bootstrap_rows.append({"target": target, "ranking": rank_name,
+                               "extra_top50_minus_giving": rank_extra - giving_extra,
+                               "ci_2.5%": np.quantile(diff, 0.025), "ci_97.5%": np.quantile(diff, 0.975)})
+bootstrap_comparison = pd.DataFrame(bootstrap_rows)
+print(bootstrap_comparison.round(3).to_string(index=False))
+```
+
+## Findings and implications
+
+**Findings.** The officers selected roughly 1,000 donors per year, and who was called was decided at random: about 75% were called and 25% held out. Across 2022–2025, called donors upgraded to \$1,200 or more at 5.0%, compared with 2.4% for held-out donors. At the \$2,000 level, the pattern was the same: 2.4% of called donors upgraded vs. 1.2% of held-out donors.
+
+The benefits of the calls were not uniformly distributed, though. For the donors in the top half of the list by current giving, a call raised the upgrade rate by 4.6 points. For the bottom half, it raised it by only 0.5 points. Former major donors responded most strongly (+16 points), but nearly all of them already sit in the top half by giving.
+
+**Model comparison.** I compared seven ways of ordering the officers' list: random order, the current-giving rule, the giving rule with a former-major boost, a response model, and three uplift models (two-model logistic, two-model gradient boosting, and a single logistic model with contact interactions). I tested them with expanding-window validation on 2023, 2024, and 2025. Ranking by current giving captured 69 extra upgrades in the top half of the list, versus 40 for random order, about a 75% improvement. None of the five alternatives beat the giving rule; every difference had a 95% interval crossing zero. The more complex models were also unstable: gradient-boosting uplift won in 2025 but lost clearly in 2023. Uplift models estimate the difference between two rare-event predictions, so with only about 175 events they mostly fit noise.
+
+**Implications for PBS Utah.** The most useful result is a simple calling policy. Calling only the top half of the officers' list by current giving would have kept about 91% of the extra upgrades produced by calls (93 of 103) using half as many calls, raising the yield from 2.6 to 4.7 extra upgrades per 100 calls. I recommend ranking the officers' list by current giving and calling the top half first, and keeping a random holdout so the effect of outreach can keep being measured. These results come from synthetic data, single years are noisy (2024 intervals cross zero), and they apply only to donors officers already selected. They don't show whether calling donors outside that list would help.
+
+## AI use note
+
+**AI use note.** I used OpenAI Codex to write, run, and debug the Python code in this notebook, and Claude (Anthropic) to plan the analysis, interpret the results, and help draft the written sections, which I then rewrote and changed. The modeling decisions were mine: after my first approach (predicting upgrades among donors officers had not contacted) failed to match the officers' own hit rate, I changed the question to which donors on the officers' list gain most from a call, chose the benchmark, and chose the final recommendation. To verify the results, I confirmed the saved data reproduced the group EDA's counts, checked the contact effects by hand from the event counts, checked that a random ordering's top 25% captured about half of its top 50% as expected, and compared each result across 2023, 2024, and 2025.

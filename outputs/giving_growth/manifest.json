@@ -1,0 +1,31 @@
+{
+  "target": "Household next-year recognized giving exceeds current-year recognized giving",
+  "scope": "Households represented by original active $1\u2013$1,199 person-year feature panel; linked members giving summed without person-level cap",
+  "household_definition": "Connected components of available spouse links; same mapping for current and next year",
+  "meaningful_target": "Increase of at least $25 AND at least 10% of current household giving",
+  "selection_metric": "Mean tie-aware household precision@500 across score FY2022\u2013FY2024 expanding windows",
+  "selected_specification": "Restricted boosting",
+  "selection_is_exploratory": true,
+  "stress": "FY2025\u2192FY2026 previously observed synthetic shock period; no retuning after selection",
+  "score_date": "2025-06-30",
+  "synthetic": true,
+  "rankings_sha256": "22c5ddf011dfa35c02cb81d932907637af98b306cd9cf3a761432239d4e590f5",
+  "cash_note": "Recognized giving includes soft credits and is not cash revenue; net_hard_change is separate",
+  "bootstrap": "Paired household resampling with repeated households kept together across folds; fits held fixed; conditional on selected specification; excludes training/selection uncertainty",
+  "versions": {
+    "python": "3.13.9",
+    "pandas": "2.3.3",
+    "numpy": "2.3.5",
+    "scikit_learn": "1.7.2"
+  },
+  "sources": {
+    "panel": {
+      "path": "outputs/modeling_v1/person_year_features_v1.csv",
+      "sha256": "e268fa08ba818c925125045b3e218c535dcdc876c91bc8be6a9114bb5584dee6"
+    },
+    "giving": {
+      "path": "outputs/modeling_v1/recognized_giving_person_fy.csv",
+      "sha256": "9e67caebd78db4413a47d0a61af1f2bc813a4b909152b710a2f4de80f467f3f8"
+    }
+  }
+}

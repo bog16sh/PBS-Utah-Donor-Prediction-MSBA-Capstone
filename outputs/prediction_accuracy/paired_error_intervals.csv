@@ -1,0 +1,5 @@
+scope,metric,comparison,low_95,high_95,draws
+All eligible households,mae,Model minus no change,0.21872470259232601,0.7274950741686401,1000
+All eligible households,rmse,Model minus no change,-12.460574224360755,-11.034650359970998,1000
+Same model-selected 1000,mae,Model minus no change,4.943855401632675,8.06682826178422,1000
+Same model-selected 1000,rmse,Model minus no change,-15.11276911000268,-9.663470000444088,1000

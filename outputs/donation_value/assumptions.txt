@@ -1,0 +1,9 @@
+Household donation value comparison
+Validation plans documented; stakeholder review pending.
+#1 [medium confidence / high impact] Primary comparison is mean observed net hard-credit growth at 1000 households.
+#2 [high confidence / high impact] Larger gifts and faster growth can favor different households.
+#3 [high confidence / high impact] Analysis is limited to the existing active-person synthetic cohort and available spouse links.
+#4 [medium confidence / high impact] Absent positive giving in a fully observed outcome year is treated as zero.
+#5 [medium confidence / high impact] Three historical temporal folds support an exploratory comparison.
+#6 [high confidence / high impact] Fixed-fit resampling measures conditional evaluation uncertainty.
+#7 [high confidence / high impact] The value comparison has no operational enrollment or scoring side effects.

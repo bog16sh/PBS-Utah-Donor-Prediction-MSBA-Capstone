@@ -1,0 +1,61 @@
+{
+  "analysis_manifest": {
+    "synthetic": true,
+    "target": "Compare signed hard-credit dollar growth and next-year gift dollars",
+    "selection_metric": "Mean tie-aware observed net hard-credit change at 1000 across score FY2022\u2013FY2024",
+    "selected_specification": "Net hard-credit growth",
+    "score_date": "2025-06-30",
+    "review_capacity": 1000,
+    "policy_version": "donation-value-1000-v1",
+    "capacity_decision": "User-selected review capacity; rank guides outreach order. No claim of an economically optimal contact budget or causal revenue.",
+    "scope": "Existing active $1\u2013$1,199 person panel; connected spouse households; all linked giving summed",
+    "selection_is_exploratory": true,
+    "stress": "FY2025\u2192FY2026 previously observed synthetic shock; no retuning",
+    "sensitivity_note": "Two recognized-dollar regressors added after the first six-policy comparison exposed credit-mix effects. Descriptive sensitivities only; excluded from frozen primary selection.",
+    "bootstrap": "1000 paired household resamples jointly across folds; fixed fits; excludes training/selection uncertainty",
+    "cash_note": "Hard credit is a positive-payment ledger proxy, not audited net receipts; refunds/costs are not modeled. Recognized giving includes soft credit.",
+    "causal_note": "Observed giving and giving changes are not incremental revenue caused by outreach.",
+    "operational_status": "Analysis preview only; no replacement enrollment or export activation",
+    "sources": {
+      "panel": {
+        "path": "outputs/modeling_v1/person_year_features_v1.csv",
+        "sha256": "e268fa08ba818c925125045b3e218c535dcdc876c91bc8be6a9114bb5584dee6"
+      },
+      "giving": {
+        "path": "outputs/modeling_v1/recognized_giving_person_fy.csv",
+        "sha256": "9e67caebd78db4413a47d0a61af1f2bc813a4b909152b710a2f4de80f467f3f8"
+      }
+    },
+    "rankings_sha256": "eda635b5a06781e7df3370fb5ee56687c733477cb7da26282fc1b4de74ae51f2",
+    "previews_sha256": "7828e7b73787c07cd0acc6ed34de4a365a83b816a9c54ae8ffd0136b207ff394",
+    "review_list_sha256": "5ac231b7006a019c6bbe5c84f5246eca61eafb1eb17e350871bbe845db31180d",
+    "versions": {
+      "python": "3.13.9",
+      "pandas": "2.3.3",
+      "numpy": "2.3.5",
+      "sklearn": "1.7.2"
+    }
+  },
+  "presentation_input_hashes": {
+    "cv_average.csv": "6669a923c260dbb6d0658dfca9e293aaf7b407c686a45bae4711b7500bfbadee",
+    "fold_metrics.csv": "fccc5907fb0c12829faf204d45cc6a0e547460a4ee73deb236d55fcbfa966711",
+    "bootstrap_intervals.csv": "5c67f3feafb6cd07cc683e9081123ca69fddb77adedc0c08e08f76b43c226433",
+    "household_review_list.csv": "5ac231b7006a019c6bbe5c84f5246eca61eafb1eb17e350871bbe845db31180d"
+  },
+  "display_precision": {
+    "dollars": "Uniform $0.1k for mean/interval comparisons; data remains unrounded.",
+    "counts": "Exact integer roster counts: operational membership lookup and verification.",
+    "years": "Fiscal-year coordinate labels, not measured quantities."
+  },
+  "palette": {
+    "ink": "#0A145A",
+    "green": "#2638C4",
+    "gray": "#8890A8",
+    "light": "#E9EBF9",
+    "line": "#D3D7F3",
+    "muted": "#5B627A",
+    "blue": "#486CD8",
+    "amber": "#AC3F27"
+  },
+  "no_retraining": true
+}

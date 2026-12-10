@@ -1,0 +1,27 @@
+{
+  "selected": "Net hard-credit growth",
+  "capacity": 1000,
+  "score_date": "2025-06-30",
+  "net_hard_growth": 34299.98598033909,
+  "frequency_net_hard_growth": 10393.521463555173,
+  "meaningful_net_hard_growth": 2171.5665692007797,
+  "net_recognized_growth": -14043.809280316416,
+  "advantage": 23906.46451678391,
+  "advantage_low95": 20188.344136551837,
+  "advantage_high95": 28088.690269618233,
+  "absolute_low95": 30310.798413230103,
+  "absolute_high95": 38307.12795752641,
+  "retention_current_hard": 279806.82492229994,
+  "retention_next_hard": 230646.5297542735,
+  "retention_net_hard": -49160.295168026416,
+  "growth_current_hard": 22345.337216816213,
+  "growth_next_hard": 56645.323197155296,
+  "snapshot": {
+    "households": 1000,
+    "recognized_150plus": 210,
+    "hard_150plus": 31,
+    "soft_dominant": 261,
+    "former": 52,
+    "recurring": 151
+  }
+}

@@ -1,0 +1,296 @@
+[
+  {
+    "slide": 1,
+    "stem": "slide_01_introduction",
+    "title": "PBS Utah: donor outreach priorities",
+    "caption": "Opening slide with the project team and a clearly labeled synthetic historical result. The $34.3k is average observed direct-giving growth in selected validation lists; it is not predicted outreach revenue.",
+    "png": "visuals/pbs_utah/slide_01_introduction.png",
+    "svg": "visuals/pbs_utah/slide_01_introduction.svg",
+    "sources": [
+      "outputs/donation_value/cv_average.csv",
+      "User-specified team names"
+    ],
+    "values": {
+      "selected_growth": 34299.98598033909,
+      "households_per_list": 1000,
+      "validation_years": 3,
+      "team": [
+        "Bogdan Shalimov",
+        "Chance Hansen",
+        "Anna Reimers",
+        "Matthew Lebrecht"
+      ]
+    },
+    "form": "Title slide with historical result"
+  },
+  {
+    "slide": 2,
+    "stem": "slide_02_household_outreach",
+    "title": "One household receives one coordinated outreach plan",
+    "caption": "Giving and context are combined across available linked members before household review. This prevents separate outreach plans for linked people.",
+    "png": "visuals/pbs_utah/slide_02_household_outreach.png",
+    "svg": "visuals/pbs_utah/slide_02_household_outreach.svg",
+    "sources": [
+      "giving_growth_modeling.py",
+      "donor_ops_hub/store.py"
+    ],
+    "values": {
+      "outreach_unit": "household"
+    },
+    "form": "Workflow diagram"
+  },
+  {
+    "slide": 3,
+    "stem": "slide_03_temporal_validation",
+    "title": "Models learn from completed outcomes before scoring",
+    "caption": "Training includes only outcomes completed by each June 30 scoring date. The later shock period stays separate from model selection.",
+    "png": "visuals/pbs_utah/slide_03_temporal_validation.png",
+    "svg": "visuals/pbs_utah/slide_03_temporal_validation.svg",
+    "sources": [
+      "donation_value_modeling.py",
+      "outputs/donation_value/fold_metrics.csv"
+    ],
+    "values": {
+      "score_years": [
+        2022,
+        2023,
+        2024
+      ]
+    },
+    "form": "Time-split workflow"
+  },
+  {
+    "slide": 4,
+    "stem": "slide_04_dollar_growth_comparison",
+    "title": "Dollar-growth list averages +$34.3k in hard-credit growth",
+    "caption": "The selected ranking averages $34.3k in hard-credit growth versus $10.4k for the any-increase list. These are observed synthetic changes, not contact effects.",
+    "png": "visuals/pbs_utah/slide_04_dollar_growth_comparison.png",
+    "svg": "visuals/pbs_utah/slide_04_dollar_growth_comparison.svg",
+    "sources": [
+      "outputs/donation_value/cv_average.csv"
+    ],
+    "values": {
+      "Dollar-growth ranking": 34299.98598033909,
+      "Any-increase ranking": 10393.521463555173,
+      "Meaningful-increase ranking": 2171.5665692007797
+    },
+    "form": "Horizontal bars from zero"
+  },
+  {
+    "slide": 5,
+    "stem": "slide_05_growth_by_validation_year",
+    "title": "Dollar-growth ranking leads in all three validation years",
+    "caption": "The dollar-growth ranking exceeds the any-increase ranking in every validation year. The selected ranking\u2019s gain declines across these three years, so stability remains a limitation.",
+    "png": "visuals/pbs_utah/slide_05_growth_by_validation_year.png",
+    "svg": "visuals/pbs_utah/slide_05_growth_by_validation_year.svg",
+    "sources": [
+      "outputs/donation_value/fold_metrics.csv"
+    ],
+    "values": {
+      "Net hard-credit growth": [
+        41163.75534441805,
+        33485.23396094839,
+        28250.96863565081
+      ],
+      "Any giving increase": [
+        9070.179775280898,
+        10760.0,
+        11350.384615384615
+      ]
+    },
+    "form": "Two directly labeled lines"
+  },
+  {
+    "slide": 6,
+    "stem": "slide_06_conditional_uncertainty",
+    "title": "Historical advantage over any-increase ranking is $23.9k",
+    "caption": "The conditional 95% interval for the historical difference is $20.2k to $28.1k. It excludes training and model-selection uncertainty and cannot establish real-world fundraising lift.",
+    "png": "visuals/pbs_utah/slide_06_conditional_uncertainty.png",
+    "svg": "visuals/pbs_utah/slide_06_conditional_uncertainty.svg",
+    "sources": [
+      "outputs/donation_value/bootstrap_intervals.csv",
+      "outputs/donation_value/cv_average.csv"
+    ],
+    "values": {
+      "estimate": 23906.46451678391,
+      "low95": 20188.344136551837,
+      "high95": 28088.690269618233,
+      "draws": 1000
+    },
+    "form": "Point and interval with zero reference"
+  },
+  {
+    "slide": 6,
+    "stem": "slide_06a_prediction_accuracy",
+    "title": "Average forecast miss is $51 versus $44 for no change",
+    "caption": "The model has higher average absolute error than no change ($51 versus $44), but lower RMSE ($108 versus $120). These are dollar-change forecast errors on the same selected households, not a percent-accuracy or outreach-effect measure.",
+    "png": "visuals/pbs_utah/slide_06a_prediction_accuracy.png",
+    "svg": "visuals/pbs_utah/slide_06a_prediction_accuracy.svg",
+    "sources": [
+      "outputs/prediction_accuracy/average_errors.csv",
+      "outputs/prediction_accuracy/fold_errors.csv"
+    ],
+    "values": {
+      "No change": {
+        "mae": 44.3970571667285,
+        "rmse": 120.49186623436724
+      },
+      "Selected growth model": {
+        "mae": 50.89264676787294,
+        "rmse": 108.13574115561224
+      }
+    },
+    "form": "Two paired horizontal-bar comparisons from zero",
+    "display_slide": "06A"
+  },
+  {
+    "slide": 7,
+    "stem": "slide_07_credit_mix_caveat",
+    "title": "Hard-credit giving rises while recognized giving falls",
+    "caption": "The selected list has +$34.3k hard-credit change alongside \u2212$14.0k recognized change. Credit allocation must be reviewed before interpreting this as station revenue growth.",
+    "png": "visuals/pbs_utah/slide_07_credit_mix_caveat.png",
+    "svg": "visuals/pbs_utah/slide_07_credit_mix_caveat.svg",
+    "sources": [
+      "outputs/donation_value/cv_average.csv"
+    ],
+    "values": {
+      "hard_credit_change": 34299.98598033909,
+      "recognized_change": -14043.809280316416
+    },
+    "form": "Signed horizontal bars"
+  },
+  {
+    "slide": 8,
+    "stem": "slide_08_actual_list_credit_composition",
+    "title": "Only 31 of 1,000 households give $150+ directly",
+    "caption": "The saved list contains 210 households with $150+ recognized giving but 31 with $150+ hard credit. The list should not be described as 1,000 established major direct donors.",
+    "png": "visuals/pbs_utah/slide_08_actual_list_credit_composition.png",
+    "svg": "visuals/pbs_utah/slide_08_actual_list_credit_composition.svg",
+    "sources": [
+      "outputs/donation_value/household_review_list.csv"
+    ],
+    "values": {
+      "households": 1000,
+      "recognized_150plus": 210,
+      "hard_150plus": 31,
+      "soft_dominant": 261,
+      "former": 52,
+      "recurring": 151
+    },
+    "form": "Two comparable count bars"
+  },
+  {
+    "slide": 9,
+    "stem": "slide_09_growth_and_retention",
+    "title": "The larger-total-giving list declines by $49.2k",
+    "caption": "The next-year-dollar list contains $230.6k of next-year hard credit, versus $56.6k in the growth list. Its higher starting level means that total still represents a decline.",
+    "png": "visuals/pbs_utah/slide_09_growth_and_retention.png",
+    "svg": "visuals/pbs_utah/slide_09_growth_and_retention.svg",
+    "sources": [
+      "outputs/donation_value/cv_average.csv"
+    ],
+    "values": {
+      "growth_current": 22345.337216816213,
+      "growth_next": 56645.323197155296,
+      "retention_current": 279806.82492229994,
+      "retention_next": 230646.5297542735
+    },
+    "form": "Two paired-value rows on one dollar scale"
+  },
+  {
+    "slide": 10,
+    "stem": "slide_10_staff_demo_navigation",
+    "title": "One priority list connects staff to household context",
+    "caption": "The staff workflow centers on priorities, household context and the next action. Model evaluation and system history stay in separate reference tools.",
+    "png": "visuals/pbs_utah/slide_10_staff_demo_navigation.png",
+    "svg": "visuals/pbs_utah/slide_10_staff_demo_navigation.svg",
+    "sources": [
+      "donor_ops_hub/web/workspace.js",
+      "donor_ops_hub/web/app.js"
+    ],
+    "values": {
+      "navigation": [
+        "Today",
+        "Households",
+        "Household record",
+        "Team (manager)"
+      ]
+    },
+    "form": "Product navigation diagram"
+  },
+  {
+    "slide": 11,
+    "stem": "slide_11_updates_and_contact_rules",
+    "title": "Gift and preference updates can pause outreach",
+    "caption": "A payment or preference change can restrict contact immediately while preserving list order. This separation supports a stable review process without ignoring new donor information.",
+    "png": "visuals/pbs_utah/slide_11_updates_and_contact_rules.png",
+    "svg": "visuals/pbs_utah/slide_11_updates_and_contact_rules.svg",
+    "sources": [
+      "donor_ops_hub/store.py",
+      "donor_ops_hub/jobs.py"
+    ],
+    "values": {
+      "rank_policy": "stable",
+      "eligibility": "rechecked"
+    },
+    "form": "Operational workflow diagram"
+  },
+  {
+    "slide": 12,
+    "stem": "slide_12_household_holdout_plan",
+    "title": "A household holdout can measure outreach\u2019s added effect",
+    "caption": "Randomizing whole households would support a contacted-versus-holdout comparison over the same follow-up window. The current synthetic results do not supply that causal estimate.",
+    "png": "visuals/pbs_utah/slide_12_household_holdout_plan.png",
+    "svg": "visuals/pbs_utah/slide_12_household_holdout_plan.svg",
+    "sources": [
+      "Project measurement proposal",
+      "donor_ops_hub/store.py"
+    ],
+    "values": {
+      "implemented_experiment": false,
+      "unit": "household"
+    },
+    "form": "Proposed experiment diagram"
+  },
+  {
+    "slide": 14,
+    "stem": "slide_14_all_primary_policies",
+    "title": "Dollar-growth ranking leads the six primary policies",
+    "caption": "The dollar-growth ranking has the highest mean hard-credit change among the six primary policies. This same validation evidence selected the policy; it is not an independent confirmation of its performance.",
+    "png": "visuals/pbs_utah/slide_14_all_primary_policies.png",
+    "svg": "visuals/pbs_utah/slide_14_all_primary_policies.svg",
+    "sources": [
+      "outputs/donation_value/cv_average.csv",
+      "donation_value_modeling.py"
+    ],
+    "values": {
+      "Net hard-credit growth": 34299.98598033909,
+      "Any giving increase": 10393.521463555173,
+      "Meaningful giving increase": 2171.5665692007797,
+      "Next-year hard-credit dollars": -49160.295168026416,
+      "Current recognized giving": -100450.50413917504,
+      "Current hard-credit giving": -137955.22894959606
+    },
+    "form": "Six signed horizontal bars"
+  },
+  {
+    "slide": 15,
+    "stem": "slide_15_thank_you",
+    "title": "Thank you / Q&A",
+    "caption": "Closing slide for questions and discussion, with the corrected team names.",
+    "png": "visuals/pbs_utah/slide_15_thank_you.png",
+    "svg": "visuals/pbs_utah/slide_15_thank_you.svg",
+    "sources": [
+      "Project presentation team"
+    ],
+    "values": {
+      "team": [
+        "Bogdan Shalimov",
+        "Chance Hansen",
+        "Anna Reimers",
+        "Matthew Lebrecht"
+      ]
+    },
+    "form": "Thank-you and Q&A slide"
+  }
+]
