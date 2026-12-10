@@ -1,12 +1,13 @@
-# Final project state
+# Team project and individual portfolio
 
-- **Presentation:** [pres_pbs_utah.pdf](Presentation/visuals/pres_pbs_utah.pdf), the 15-slide deck used by the team.
-- **Analysis:** [group_modeling.qmd](group_modeling.qmd) / [rendered report](group_modeling.html).
-- **Product:** Giving 360; run `python3 start_dashboard.py` from a fresh clone.
-- **Policy:** one ranked list of **1,000 unique households**, targeting estimated next-year hard-credit dollar growth.
-- **Evidence:** synthetic historical comparisons, mixed individual forecast accuracy and a material direct/recognized credit-mix caveat. No causal revenue claim.
-- **Source data:** retained locally and ignored by Git; see [reproducibility](docs/REPRODUCIBILITY.md).
+**Team:** Bogdan Shalimov, Chance Hansen, Anna Reimers and Matthew Lebrecht.
 
-Cleanup removed unused presentation versions and build/runtime archives from the working tree. Original individual notebooks, selected report, current model code/results and chosen PDF remain. Local staff databases and original datasets were preserved and excluded from publication.
+- **Team version:** [group report](group_modeling.html) / [source](group_modeling.qmd), [final team presentation](Presentation/visuals/pres_pbs_utah.pdf), shared EDA and [Giving 360](donor_ops_hub/README.md).
+- **Bogdan's individual version:** [executed notebook](notebooks/bogdan_individual_modeling.ipynb) and [extended source](Individual%20modeling/modeling_report_bogdan_shalimov.qmd).
+- **Individual proposal:** provisional 165-household growth-tier allocation.
+- **Final group policy:** 1,000 households ranked by estimated next-year direct-giving dollar growth; a different target from the individual tier classifiers.
+- **Data:** the project owner confirmed the instructor permits synthetic case data. Selected team outputs and the clean demo remain included; raw large datasets, private state and individual frozen inputs stay local.
 
-Real rollout still requires approved mappings, shared deployment, scheduled live-year scoring and a prospective measurement protocol. Separate demo copies do not synchronize; no sending service is connected.
+All donor records/outcomes are synthetic. Historical findings do not establish revenue caused by outreach or an optimal capacity. The final PDF, group model results and existing local staff workspace are unchanged by the portfolio edit.
+
+The update preserves published Git history and adds the individual portfolio alongside the existing team version. See [ownership](docs/CONTRIBUTIONS.md), [data policy](docs/DATA_POLICY.md), [rubric map](docs/PORTFOLIO_RUBRIC.md) and [individual reproduction](docs/PORTFOLIO_REPRODUCIBILITY.md).

@@ -57,3 +57,8 @@ htmlcov/
 # Generated dashboard releases: retain the reviewed synthetic demo only.
 /deliverables/*.zip
 !/deliverables/PBS_Giving_360_Team.zip
+
+# Individual notebook inputs remain local; the curated notebook publishes only aggregates.
+/Individual modeling/local_inputs/
+/Individual modeling/*.html
+*.quarto_ipynb

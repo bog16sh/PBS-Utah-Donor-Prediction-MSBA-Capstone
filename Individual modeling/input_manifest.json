@@ -1,0 +1,120 @@
+{
+  "purpose": "Local-only inputs for Bogdan Shalimov individual notebook; no input records included",
+  "files": {
+    "data_quality_audit_summary.csv": {
+      "sha256": "607775218a3f9a94fbee47f475fd57dfe56d53d5d16a5d7fc27650cfe276febf",
+      "bytes": 477
+    },
+    "modeling_cohort_summary.csv": {
+      "sha256": "0dbc18125dd590daa0b795ada8d959cafbea4d48812e5f6773894e49502b4d7b",
+      "bytes": 343
+    },
+    "feature_leakage_checks_v1.csv": {
+      "sha256": "172ddb37a4a38d4c2cb88427f2739b9ddc50002fca4d0e12f6985c76da56fb8c",
+      "bytes": 561
+    },
+    "model_comparison/validation_metrics.csv": {
+      "sha256": "c364e10fd95b2f67027f63b8edd19d581276d5b2d934d66194d5ab715b0933a5",
+      "bytes": 4198
+    },
+    "model_comparison/validation_difference_intervals.csv": {
+      "sha256": "e74188730eb1e4c5a941ba9c189913f463500c03ce2cfd0df1518879a8a17012",
+      "bytes": 892
+    },
+    "model_comparison/final_stress_test_metrics.csv": {
+      "sha256": "7dde16487430376898b91ff5ddeb1c69321d838309c994127d88a21561921a56",
+      "bytes": 1887
+    },
+    "operational_lists/two_list_allocation_scenarios.csv": {
+      "sha256": "884ea1758671a2943ff6a438bde0ccf344346feb55fdea31d7e0ee947a560a71",
+      "bytes": 1686
+    },
+    "small_donor_growth/validation_metrics.csv": {
+      "sha256": "86a92e39ea95900f075d812478f197e7239de2a325f77c7ce13b87dd609dee06",
+      "bytes": 1345
+    },
+    "small_donor_growth/final_stress_test_metrics.csv": {
+      "sha256": "c120de2e423dac929aa6fab73731730cc7488c62c91eed09aa577baa60dd9062",
+      "bytes": 671
+    },
+    "donor_tier_growth/tier_validation_and_stress_metrics.csv": {
+      "sha256": "617cff5771b5c5ba72d55b906b7bdc52526c2c68df3c05b5df0c0e9821d86b22",
+      "bytes": 2695
+    },
+    "donor_tier_growth/tier_operational_scenarios.csv": {
+      "sha256": "5104f9e934ba11dc7393028a53e6029cdce378f15498f7f4e1d1d69c9495cf00",
+      "bytes": 485
+    },
+    "recognized_giving_person_fy.csv": {
+      "sha256": "9e67caebd78db4413a47d0a61af1f2bc813a4b909152b710a2f4de80f467f3f8",
+      "bytes": 5854762
+    },
+    "small_donor_growth/small_donor_growth_queue_FY2025_historical_demonstration.csv": {
+      "sha256": "410d6ca120efcc4e3cc16f9ae9130bf62e63022318cc9adc7d845937eb6ec3dc",
+      "bytes": 1045396
+    },
+    "donor_tier_growth/early_growth_51_149_FY2025_historical_demonstration.csv": {
+      "sha256": "d4b7d1d08b0c43f1ad9e59c94ffaa19e86f98aa7efcf2dd991d7b607341765a6",
+      "bytes": 2534763
+    },
+    "donor_tier_growth/mid_growth_150_299_FY2025_historical_demonstration.csv": {
+      "sha256": "d1576f9827f284cf3863d6534e963e4d8e40d5e3d77f55995bc0a4e92d7e2828",
+      "bytes": 768702
+    },
+    "donor_tier_growth/upper_growth_300_600_FY2025_historical_demonstration.csv": {
+      "sha256": "daa696485b54cf2eebf3d0875b6273f671039d1c5eacda48dc6164907047b817",
+      "bytes": 41204
+    },
+    "constituent_roster_snapshot.csv": {
+      "sha256": "f109fe16e77b525b452a561697f04018137e516471d6b9c5cdee3949b4a2cf4c",
+      "bytes": 4337358
+    },
+    "growth_cv_features.csv": {
+      "sha256": "815dba53e98f547876ce8871f9009a8502c912d117b3c659271607b7e237e9ad",
+      "bytes": 25194726,
+      "columns": [
+        "constituent_id",
+        "household_id",
+        "score_fy",
+        "next_year_giving",
+        "score_year_giving",
+        "score_year_max_payment",
+        "score_year_payment_count",
+        "payment_amount_to_score",
+        "payment_count_to_score",
+        "max_payment_to_score",
+        "modern_years_active",
+        "recurring_giving_t",
+        "is_recurring_t",
+        "has_outright_t",
+        "soft_amount_to_score",
+        "soft_credit_count_to_score",
+        "has_soft_credit_history",
+        "has_daf_history",
+        "has_legacy_history",
+        "legacy_years_active",
+        "tenure_years",
+        "prior_year_giving",
+        "prior_year_observed",
+        "growth_vs_prior",
+        "prior_major",
+        "passport_titles_prior",
+        "passport_genre_breadth_prior",
+        "passport_observed_prior",
+        "prior_campaign_record_count",
+        "prior_campaign_method_breadth",
+        "campaign_observed_prior",
+        "momentum_group"
+      ],
+      "prepared_source": "outputs/modeling_v1/person_year_features_v1.csv"
+    },
+    "richer_legacy_features.csv": {
+      "sha256": "3a49a8bf72fcbd3e31223a7bc1b101ac0330e6037cfa2bbfcb8938517b348446",
+      "bytes": 10541272
+    },
+    "richer_legacy_audit.csv": {
+      "sha256": "1b57583502bfbaf955062c7f8b32c1685c4380339e8067205509e9061fa3924f",
+      "bytes": 446
+    }
+  }
+}

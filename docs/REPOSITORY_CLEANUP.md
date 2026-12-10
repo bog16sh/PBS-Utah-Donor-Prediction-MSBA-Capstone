@@ -1,3 +1,5 @@
+> Current portfolio update: the owner confirmed instructor permission for synthetic data. The team version and selected synthetic outputs/demo are retained; Bogdan’s individual notebook is added alongside them. See [data policy](DATA_POLICY.md).
+
 # Repository cleanup - December 9, 2026
 
 The final selected presentation is `Presentation/visuals/pres_pbs_utah.pdf`. Cleanup preserves its exact SHA-256, the current model code and output files, and the pre-existing full-project staff database.
