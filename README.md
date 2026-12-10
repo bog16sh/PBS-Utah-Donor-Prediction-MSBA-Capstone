@@ -1,4 +1,4 @@
-# PBS Utah Donor Analytics and Giving 360
+# PBS Utah Donor Prediction, MSBA Capstone
 
 MSBA Capstone by **Bogdan Shalimov, Chance Hansen, Anna Reimers and Matthew Lebrecht**.
 
