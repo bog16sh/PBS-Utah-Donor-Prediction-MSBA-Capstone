@@ -40,7 +40,9 @@ My individual notebook compares a giving rule, amount-only logistic regression, 
 
 The workflow provides consistent triage, helps prevent duplicate outreach and makes decisions traceable. A transparent rule remains useful when additional complexity does not improve the operating decision. Additional donations and cost-effectiveness require real-world validation and a properly designed household holdout.
 
-Our challenges included rare upgrades, different legacy/current record structures, household linkage, hard/soft-credit attribution and reused historical validation years. In my analysis, I learned to benchmark at the actual review capacity, fit preprocessing inside each training fold, and distinguish **ranking quality, calibrated probabilities and causal impact**. The target must come before the algorithm: larger future giving, dollar growth and reaching a tier can select different households. These are useful interview discussion points.
+Our challenges included rare upgrades, different legacy/current record structures, household linkage, hard/soft-credit attribution and reused historical validation years. The synthetic data also provided limited donor context beyond giving history, making it harder to identify distinctive characteristics associated with higher giving. This limited what we could learn about why some households give more and reinforced the need to validate the approach with real PBS data.
+
+In my analysis, I learned to benchmark at the actual review capacity, fit preprocessing inside each training fold, and distinguish **ranking quality, calibrated probabilities and causal impact**. The target must come before the algorithm: larger future giving, dollar growth and reaching a tier can select different households. These are useful interview discussion points.
 
 ## Run and reproduce
 
