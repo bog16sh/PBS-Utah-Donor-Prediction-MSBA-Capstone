@@ -1,5 +1,7 @@
 # PBS Giving 360 / Donor Operations Hub
 
+**Created by Bogdan Shalimov as part of our team capstone with Chance Hansen, Anna Reimers and Matthew Lebrecht.** Bogdan designed and built the dashboard as the sole student developer, with Codex assistance. His teammates reviewed and approved it. The shared analysis remains team work.
+
 The December 2 color update applies the PBS Utah/PBS blue-and-white palette to
 the landing page, staff workspace, charts and classic views. The shared palette
 reference is [pbs_utah_brand.json](../pbs_utah_brand.json); see the

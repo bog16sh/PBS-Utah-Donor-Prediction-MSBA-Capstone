@@ -5,7 +5,7 @@
 | Professional notebooks | Executed individual `.ipynb`, table of contents, visible commented code, aggregate tables, interpreted charts and local-input provenance |
 | Business problem and objective | README opening; individual notebook section 1 |
 | Group solution | README group section; clearly labeled group-context notebook section |
-| Individual contribution | README individual section; extended individual source; CONTRIBUTIONS.md |
+| Individual contribution | README documents Bogdan’s outreach-list concept, sole student implementation of Giving 360, presentation creation and individual modeling; teammate review/approval and shared analysis are separately credited |
 | Business value | README business-value section; operational decisions and limitations in the notebook |
 | Difficulties | Rare outcomes, household matching, credit definitions, score calibration and reused validation years |
 | Learning | Benchmark-at-capacity, chronology, calibrated probability versus ranking, goal selection and causal limits |

@@ -25,6 +25,6 @@ Rare outcomes, retrospective capacity choices, reused validation years, class-we
 
 ## Scope of ownership claims
 
-The README describes work documented in Bogdan's individual notebook. Shared EDA, group integration, product and presentation remain team deliverables; unrecorded individual leadership or teammate responsibilities are not invented. Codex assistance is disclosed. The owner should review the assessed interpretations before submission.
+The README distinguishes shared EDA/group modeling from the responsibilities Bogdan confirmed on December 10, 2026: proposing the prioritized outreach-list approach, designing/building Giving 360 as the sole student developer, and creating the final presentation and visualizations. Teammates reviewed and approved the product and slides. Individual analytical work remains identified through his notebook. Codex assistance is disclosed. The owner should review the assessed interpretations before submission.
 
 The owner confirmed that the instructor permits synthetic case data. This clarification supersedes the initial no-data-only publication proposal. The original local backup is retained, but the existing team data/history need not be removed.

@@ -2,7 +2,7 @@
 
 **A team project by Bogdan Shalimov, Chance Hansen, Anna Reimers and Matthew Lebrecht.**
 
-This repository contains **our team's analysis, Giving 360 dashboard and final presentation**, alongside **Bogdan Shalimov's individual modeling work**. Individual experiments are labeled separately from the group's final solution. All donor records and outcomes are synthetic; the project owner confirmed that the instructor permits sharing the synthetic case data.
+This repository contains **our team's analysis and approved final deliverables**, alongside **Bogdan Shalimov's individual modeling work**. Bogdan proposed the prioritized donor-outreach-list approach, built the Giving 360 dashboard and created the final presentation; the team reviewed and approved those deliverables. Individual experiments are labeled separately from the group's final solution. All donor records and outcomes are synthetic; the project owner confirmed that the instructor permits sharing the synthetic case data.
 
 ## The business problem
 
@@ -11,8 +11,8 @@ PBS Utah needed a repeatable way to identify promising donor relationships while
 | Team deliverables | Bogdan's individual work |
 |---|---|
 | [Group modeling report](group_modeling.html) / [source](group_modeling.qmd) | [Executed individual notebook](notebooks/bogdan_individual_modeling.ipynb) |
-| [Final team presentation](Presentation/visuals/pres_pbs_utah.pdf) | [Extended individual source](Individual%20modeling/modeling_report_bogdan_shalimov.qmd) |
-| [Giving 360 dashboard and setup](donor_ops_hub/README.md) | [Individual experiments and original team notebooks](Individual%20modeling/README.md) |
+| [Final presentation: created by Bogdan, team-approved](Presentation/visuals/pres_pbs_utah.pdf) | [Extended individual source](Individual%20modeling/modeling_report_bogdan_shalimov.qmd) |
+| [Giving 360: built by Bogdan, team-approved](donor_ops_hub/README.md) | [Individual experiments and original team notebooks](Individual%20modeling/README.md) |
 | [Shared EDA](eda_group.html) / [source](eda_group.qmd) | [Contribution and scope notes](docs/CONTRIBUTIONS.md) |
 
 ## Our group's solution
@@ -23,7 +23,14 @@ Across three historical evaluations, the selected lists averaged **+$34.3k in ob
 
 ## My individual contribution and findings - Bogdan Shalimov
 
-Within this team project, my individual notebook compares a giving rule, amount-only logistic regression, behavioral logistic regression and restricted boosting across three expanding time-based folds. It also investigates household coordination, legacy history, pooling and calibration, building on our shared EDA and prepared inputs.
+My responsibilities extended from analysis into the product and presentation:
+
+- **Outreach-list concept:** I proposed turning the findings into a prioritized donor outreach list.
+- **Dashboard development:** I designed and built Giving 360 as the sole student developer, with AI-assisted development. My teammates reviewed and approved the product.
+- **Presentation:** I created the final slide deck and its visualizations; my teammates reviewed and approved it.
+- **Individual modeling:** I developed the experiments documented in my individual notebooks, building on our shared EDA and prepared inputs.
+
+My individual notebook compares a giving rule, amount-only logistic regression, behavioral logistic regression and restricted boosting across three expanding time-based folds. It also investigates household coordination, legacy history, pooling and calibration, building on our shared EDA and prepared inputs.
 
 - For the **$150–$299 to $500+** transition, mean household precision among the top 20 was **26.7%**, versus **4.7%** for the giving rule. These are retrospective capture rates, not outreach response rates.
 - In the original **$2,000-upgrade** validation, the simple rule captured about **14.34 of 17** events at 1,000 households, versus **12** for logistic regression and **13** for boosting. Fractional counts reflect score ties.

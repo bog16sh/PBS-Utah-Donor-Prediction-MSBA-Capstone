@@ -1,5 +1,7 @@
 # Final presentation
 
+**Created by Bogdan Shalimov; reviewed and approved by teammates Chance Hansen, Anna Reimers and Matthew Lebrecht.** This is our team’s final presentation. Bogdan built the slide deck and visualizations with AI-assisted tooling; shared analytical findings retain team attribution.
+
 Use **[pres_pbs_utah.pdf](visuals/pres_pbs_utah.pdf)**. This is the 15-slide PBS Utah presentation used by the team, with Chance Hansen's name and the Thank you / Q&A closing slide. Alternative presentation versions have been removed from the project.
 
 | File | Purpose |
